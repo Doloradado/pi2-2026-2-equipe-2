@@ -13,7 +13,12 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Chatbot API", Version = "v1" });
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Chatbot API",
+        Version = "v1",
+        Description = "API REST v1.0 para gerenciamento de atendimentos e integração com IA Generativa."
+    });
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -107,7 +112,8 @@ app.UseSwagger(c =>
 });
 app.UseSwaggerUI();
 
-app.MapGet("/", () => "API do Chatbot do Personal Trainer rodando com sucesso! 🚀");
+app.MapGet("/", () => "API do Chatbot do Personal Trainer rodando com sucesso! 🚀")
+   .ExcludeFromDescription();
 
 app.MapControllers();
 
