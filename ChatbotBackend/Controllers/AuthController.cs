@@ -83,11 +83,80 @@ namespace ChatbotBackend.Controllers
                 token = tokenHandler.WriteToken(token)
             });
         }
+
+        /// <summary>
+        /// Obtém os dados do perfil do administrador autenticado.
+        /// </summary>
+        [HttpGet("perfil")]
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> ObterPerfil()
+        {
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (adminId == null) return Unauthorized();
+
+            var admin = await _context.Set<Administrador>().FindAsync(Guid.Parse(adminId));
+            if (admin == null) return NotFound(new { mensagem = "Administrador não encontrado." });
+
+            return Ok(new
+            {
+                id = admin.Id,
+                nome = admin.Nome,
+                email = admin.Email,
+                telefone = admin.Telefone,
+                dataCriacao = admin.DataCriacao
+            });
+        }
+
+        /// <summary>
+        /// Atualiza os dados do perfil (nome, e-mail e telefone) do administrador autenticado.
+        /// </summary>
+        [HttpPut("perfil")]
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request)
+        {
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (adminId == null) return Unauthorized();
+
+            var admin = await _context.Set<Administrador>().FindAsync(Guid.Parse(adminId));
+            if (admin == null) return NotFound(new { mensagem = "Administrador não encontrado." });
+
+            // Atualiza os campos permitidos
+            admin.Nome = request.Nome;
+            admin.Email = request.Email;
+            admin.Telefone = request.Telefone;
+
+            _context.Set<Administrador>().Update(admin);
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                mensagem = "Perfil atualizado com sucesso!",
+                admin = new
+                {
+                    id = admin.Id,
+                    nome = admin.Nome,
+                    email = admin.Email,
+                    telefone = admin.Telefone
+                }
+            });
+        }
     }
 
     public class LoginDto
     {
         public string Email { get; set; } = string.Empty;
         public string Senha { get; set; } = string.Empty;
+    }
+
+    public class AtualizarPerfilDto
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Telefone { get; set; }
     }
 }

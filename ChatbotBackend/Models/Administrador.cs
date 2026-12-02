@@ -18,6 +18,9 @@ namespace ChatbotBackend.Models
         [Required]
         public string SenhaHash { get; set; } = string.Empty; // Nunca armazenar texto puro!
 
+        [MaxLength(20)]
+        public string? Telefone { get; set; }
+
         public DateTime DataCriacao { get; set; } = DateTime.UtcNow;
     }
 }
