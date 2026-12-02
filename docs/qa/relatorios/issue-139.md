@@ -73,7 +73,9 @@ Foram testadas as rotas `GET /api/Auth/perfil` e `PUT /api/Auth/perfil`, o campo
 
 **Status:** ✅ Aprovado
 
-**Evidência:** `QA-PER-01-consulta-perfil.png`
+**Evidência:**
+
+![QA-PER-01 — Consulta do perfil](../evidencias/issue-139/QA-PER-01-consulta-perfil.png)
 
 ---
 
@@ -107,8 +109,9 @@ Foram testadas as rotas `GET /api/Auth/perfil` e `PUT /api/Auth/perfil`, o campo
 
 **Evidências:**
 
-- `QA-PER-02-atualizacao-telefone.png`
-- `QA-PER-02-confirmacao-get.png`
+![QA-PER-02 — Atualização do telefone](../evidencias/issue-139/QA-PER-02-atualizacao-telefone.png)
+
+![QA-PER-02 — Confirmação pelo GET](../evidencias/issue-139/QA-PER-02-confirmacao-get.png)
 
 ---
 
@@ -138,7 +141,9 @@ Foram testadas as rotas `GET /api/Auth/perfil` e `PUT /api/Auth/perfil`, o campo
 
 **Status:** ✅ Aprovado
 
-**Evidência:** `QA-PER-03-persistencia-reinicio.png`
+**Evidência:**
+
+![QA-PER-03 — Persistência após reinício](../evidencias/issue-139/QA-PER-03-persistencia-reinicio.png)
 
 ---
 
@@ -167,8 +172,9 @@ Foram testadas as rotas `GET /api/Auth/perfil` e `PUT /api/Auth/perfil`, o campo
 
 **Evidências:**
 
-- `QA-PER-04-email-vazio.png`
-- `QA-PER-04-login-bloqueado.png`
+![QA-PER-04 — E-mail vazio](../evidencias/issue-139/QA-PER-04-email-vazio.png)
+
+![QA-PER-04 — Login bloqueado](../evidencias/issue-139/QA-PER-04-login-bloqueado.png)
 
 ---
 
@@ -189,7 +195,9 @@ Foram testadas as rotas `GET /api/Auth/perfil` e `PUT /api/Auth/perfil`, o campo
 
 **Defeito relacionado:** DEF-139-02
 
-**Evidência:** `QA-PER-05-telefone-longo.png`
+**Evidência:**
+
+![QA-PER-05 — Telefone acima do limite](../evidencias/issue-139/QA-PER-05-telefone-longo.png)
 
 ---
 
@@ -216,9 +224,9 @@ Foram testadas as rotas `GET /api/Auth/perfil` e `PUT /api/Auth/perfil`, o campo
 
 **Evidências:**
 
-- `QA-PER-06-login-email-novo.png`
-- `QA-PER-06-login-email-antigo.png`
-- `QA-PER-06-restauracao-email.png`
+![QA-PER-06 — Login com e-mail novo](../evidencias/issue-139/QA-PER-06-login-email-novo.png)
+
+![QA-PER-06 — Login com e-mail antigo](../evidencias/issue-139/QA-PER-06-login-email-antigo.png)
 
 ---
 
@@ -245,8 +253,9 @@ As duas requisições foram bloqueadas pela API por ausência de autenticação.
 
 **Evidências:**
 
-- `QA-PER-07-get-perfil-sem-token.png`
-- `QA-PER-07-put-perfil-sem-token.png`
+![QA-PER-07 — GET sem token](../evidencias/issue-139/QA-PER-07-get-perfil-sem-token.png)
+
+![QA-PER-07 — PUT sem token](../evidencias/issue-139/QA-PER-07-put-perfil-sem-token.png)
 
 ---
 
@@ -276,8 +285,9 @@ As duas requisições foram bloqueadas pela API por ausência de autenticação.
 
 **Evidências:**
 
-- `QA-PER-08-coluna-telefone-no-banco.png`
-- `QA-PER-08-logs-migration.png`
+![QA-PER-08 — Coluna Telefone no banco](../evidencias/issue-139/QA-PER-08-coluna-telefone-no-banco.png)
+
+![QA-PER-08 — Logs da migration](../evidencias/issue-139/QA-PER-08-logs-migration.png)
 
 ---
 
@@ -309,7 +319,7 @@ As duas requisições foram bloqueadas pela API por ausência de autenticação.
 
 - **Token em log:** o log colado durante o QA-PER-05 trazia o cabeçalho `Authorization` com o token completo. O ambiente é local e o token expira em 2 horas, mas logs e prints não devem ser compartilhados com o token visível.
 - **Pilha de execução exposta:** a resposta do erro 500 mostra a pilha completa. Isso é esperado em desenvolvimento, mas deve ser verificado se o ambiente de produção utiliza uma configuração diferente de `ASPNETCORE_ENVIRONMENT=Development`.
-- **Evidências:** salvar as capturas dos testes em `docs/qa/evidencias/backend/`, utilizando os nomes indicados em cada caso e ocultando tokens de autenticação.
+- **Evidências:** as capturas dos testes estão organizadas em `docs/qa/evidencias/issue-139/`, utilizando os nomes indicados em cada caso. Tokens de autenticação devem ser ocultados antes de compartilhar as imagens.
 
 ---
 
