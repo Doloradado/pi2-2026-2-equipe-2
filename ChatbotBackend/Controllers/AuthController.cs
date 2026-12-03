@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.ComponentModel.DataAnnotations;
 using ChatbotBackend.Data;
 using ChatbotBackend.Models;
 
@@ -119,6 +120,11 @@ namespace ChatbotBackend.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request)
         {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
             var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (adminId == null) return Unauthorized();
 
@@ -155,8 +161,16 @@ namespace ChatbotBackend.Controllers
 
     public class AtualizarPerfilDto
     {
+        [Required(ErrorMessage = "O nome é obrigatório.")]
+        [MaxLength(150, ErrorMessage = "O nome deve ter no máximo 150 caracteres.")]
         public string Nome { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "O e-mail é obrigatório.")]
+        [EmailAddress(ErrorMessage = "Formato de e-mail inválido.")]
+        [MaxLength(150, ErrorMessage = "O e-mail deve ter no máximo 150 caracteres.")]
         public string Email { get; set; } = string.Empty;
+
+        [MaxLength(20, ErrorMessage = "O telefone deve ter no máximo 20 caracteres.")]
         public string? Telefone { get; set; }
     }
 }
