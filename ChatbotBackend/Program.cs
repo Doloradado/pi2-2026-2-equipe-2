@@ -131,7 +131,7 @@ using (var scope = app.Services.CreateScope())
         // 1. Inicializa o Administrador padrão com hash seguro
         DbInitializer.Initialize(context);
 
-        // 2. Inicializa os clientes e dados de teste
+        // 2. Inicializa os clientes e dados de teste em volume adequado
         SeedData.Initialize(context);
     }
     catch (Exception ex)
