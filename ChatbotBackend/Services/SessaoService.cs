@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,7 +25,7 @@ namespace ChatbotBackend.Services
                 {
                     Id = s.Id,
                     ClienteId = s.ClienteId,
-                    Status = s.Status,
+                    Status = s.Status ?? string.Empty,
                     DataInicio = s.DataInicio,
                     DataFim = s.DataFim,
                     ResumoTags = s.ResumoTags
@@ -42,15 +41,15 @@ namespace ChatbotBackend.Services
                 .Select(m => new MensagemResponseDTO
                 {
                     Id = m.Id,
-                    IdMensagemWhatsapp = m.IdMensagemWhatsapp,
-                    Remetente = m.Remetente,
-                    Conteudo = m.Conteudo,
-                    TipoMidia = m.TipoMidia,
+                    IdMensagemWhatsapp = m.IdMensagemWhatsapp ?? string.Empty,
+                    Remetente = m.Remetente ?? string.Empty,
+                    Conteudo = m.Conteudo ?? string.Empty,
+                    TipoMidia = m.TipoMidia ?? "TEXTO",
                     DataEnvio = m.DataEnvio
                 })
                 .ToListAsync();
 
-            return mensagens;
+            return mensagens ?? Enumerable.Empty<MensagemResponseDTO>();
         }
 
         public async Task<HistoricoMensagem> RegistrarMensagemAsync(HistoricoMensagem mensagem)
@@ -83,7 +82,7 @@ namespace ChatbotBackend.Services
         // NOVOS MÉTODOS - Complemento do CRUD de Sessões e Histórico
         // ====================================================================
 
-        public async Task<SessaoResponseDTO> GetSessaoPorIdAsync(Guid id)
+        public async Task<SessaoResponseDTO?> GetSessaoPorIdAsync(Guid id)
         {
             var sessao = await _context.SessoesAtendimento.FindAsync(id);
             if (sessao == null) return null;
@@ -92,7 +91,7 @@ namespace ChatbotBackend.Services
             {
                 Id = sessao.Id,
                 ClienteId = sessao.ClienteId,
-                Status = sessao.Status,
+                Status = sessao.Status ?? string.Empty,
                 DataInicio = sessao.DataInicio,
                 DataFim = sessao.DataFim,
                 ResumoTags = sessao.ResumoTags
@@ -104,9 +103,9 @@ namespace ChatbotBackend.Services
             var sessao = await _context.SessoesAtendimento.FindAsync(id);
             if (sessao == null) return false;
 
-            sessao.Status = novoStatus;
+            sessao.Status = novoStatus ?? string.Empty;
             
-            if (novoStatus.ToUpper() == "FINALIZADA")
+            if (!string.IsNullOrEmpty(novoStatus) && novoStatus.ToUpper() == "FINALIZADA")
             {
                 sessao.DataFim = DateTime.UtcNow;
             }
