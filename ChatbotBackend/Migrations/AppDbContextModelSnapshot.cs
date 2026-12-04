@@ -165,6 +165,10 @@ namespace ChatbotBackend.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AdministradorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("administrador_id");
+
                     b.Property<Guid>("ClienteId")
                         .HasColumnType("uuid")
                         .HasColumnName("id_cliente");
@@ -189,7 +193,17 @@ namespace ChatbotBackend.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
 
+                    b.Property<string>("StatusAtendimento")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("BOT")
+                        .HasColumnName("status_atendimento");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("AdministradorId");
 
                     b.HasIndex("ClienteId");
 
@@ -209,11 +223,18 @@ namespace ChatbotBackend.Migrations
 
             modelBuilder.Entity("ChatbotBackend.Models.SessaoAtendimento", b =>
                 {
+                    b.HasOne("ChatbotBackend.Models.Administrador", "Administrador")
+                        .WithMany()
+                        .HasForeignKey("AdministradorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ChatbotBackend.Models.Cliente", "Cliente")
                         .WithMany("Sessoes")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Administrador");
 
                     b.Navigation("Cliente");
                 });
