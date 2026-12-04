@@ -23,6 +23,12 @@ namespace ChatbotBackend.Repositories
             return await _context.Clientes.FindAsync(id);
         }
 
+        public async Task<Cliente?> GetByTelefoneAsync(string telefone)
+        {
+            return await _context.Clientes
+                .FirstOrDefaultAsync(c => c.TelefoneWhatsapp == telefone);
+        }
+
         public async Task AddAsync(Cliente cliente)
         {
             await _context.Clientes.AddAsync(cliente);

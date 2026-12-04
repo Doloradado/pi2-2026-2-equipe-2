@@ -51,6 +51,13 @@ namespace ChatbotBackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("TokenExpiracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenRecuperacao")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
