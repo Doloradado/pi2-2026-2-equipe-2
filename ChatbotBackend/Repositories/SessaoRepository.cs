@@ -15,23 +15,37 @@ namespace ChatbotBackend.Repositories
 
         public async Task<IEnumerable<SessaoAtendimento>> GetAllAsync()
         {
-            return await _context.SessoesAtendimento.ToListAsync();
+            return await _context.SessoesAtendimento
+                .Include(s => s.Cliente)
+                .Include(s => s.Administrador)
+                .ToListAsync();
         }
 
         public async Task<SessaoAtendimento?> GetByIdAsync(Guid id)
         {
-            return await _context.SessoesAtendimento.FindAsync(id);
+            return await _context.SessoesAtendimento
+                .Include(s => s.Cliente)
+                .Include(s => s.Administrador)
+                .FirstOrDefaultAsync(s => s.Id == id);
         }
 
         public async Task<SessaoAtendimento?> GetByClienteIdAsync(Guid clienteId)
         {
             return await _context.SessoesAtendimento
+                .Include(s => s.Cliente)
+                .Include(s => s.Administrador)
                 .FirstOrDefaultAsync(s => s.ClienteId == clienteId);
         }
 
         public async Task AddAsync(SessaoAtendimento sessao)
         {
             await _context.SessoesAtendimento.AddAsync(sessao);
+        }
+
+        public async Task UpdateAsync(SessaoAtendimento sessao)
+        {
+            _context.SessoesAtendimento.Update(sessao);
+            await Task.CompletedTask;
         }
 
         public async Task SaveChangesAsync()

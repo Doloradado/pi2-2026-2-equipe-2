@@ -35,11 +35,18 @@ namespace ChatbotBackend.Data
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
                 entity.Property(e => e.DataInicio).HasDefaultValueSql("CURRENT_TIMESTAMP");
+                entity.Property(e => e.StatusAtendimento).HasMaxLength(30).HasDefaultValue("BOT");
+                entity.Property(e => e.ResumoTags).HasColumnType("text");
 
                 entity.HasOne(s => s.Cliente)
                       .WithMany(c => c.Sessoes)
                       .HasForeignKey(s => s.ClienteId)
                       .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(s => s.Administrador)
+                      .WithMany()
+                      .HasForeignKey(s => s.AdministradorId)
+                      .OnDelete(DeleteBehavior.SetNull);
             });
 
             modelBuilder.Entity<HistoricoMensagem>(entity =>
