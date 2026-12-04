@@ -24,6 +24,14 @@ namespace ChatbotBackend.Models
         [Column("data_cadastro")]
         public DateTime DataCadastro { get; set; } = DateTime.UtcNow;
 
+        // Chave estrangeira opcional para Plano
+        [Column("plano_id")]
+        public int? PlanoId { get; set; }
+        public virtual Plano? Plano { get; set; }
+
+        // Relacionamentos com as novas tabelas
         public virtual ICollection<SessaoAtendimento> Sessoes { get; set; } = new List<SessaoAtendimento>();
+        public virtual ICollection<Financeiro> Financeiros { get; set; } = new List<Financeiro>();
+        public virtual ICollection<Agendamento> Agendamentos { get; set; } = new List<Agendamento>();
     }
 }
