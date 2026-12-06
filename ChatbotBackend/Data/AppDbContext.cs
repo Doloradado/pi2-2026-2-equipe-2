@@ -13,6 +13,9 @@ namespace ChatbotBackend.Data
         public DbSet<SessaoAtendimento> SessoesAtendimento { get; set; }
         public DbSet<HistoricoMensagem> HistoricoMensagens { get; set; }
         public DbSet<Administrador> Administradores { get; set; }
+        public DbSet<Plano> Planos { get; set; }
+        public DbSet<Financeiro> Financeiros { get; set; }
+        public DbSet<Agendamento> Agendamentos { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -32,11 +35,18 @@ namespace ChatbotBackend.Data
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
                 entity.Property(e => e.DataInicio).HasDefaultValueSql("CURRENT_TIMESTAMP");
+                entity.Property(e => e.StatusAtendimento).HasMaxLength(30).HasDefaultValue("BOT");
+                entity.Property(e => e.ResumoTags).HasColumnType("text");
 
                 entity.HasOne(s => s.Cliente)
                       .WithMany(c => c.Sessoes)
                       .HasForeignKey(s => s.ClienteId)
                       .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(s => s.Administrador)
+                      .WithMany()
+                      .HasForeignKey(s => s.AdministradorId)
+                      .OnDelete(DeleteBehavior.SetNull);
             });
 
             modelBuilder.Entity<HistoricoMensagem>(entity =>
@@ -60,7 +70,41 @@ namespace ChatbotBackend.Data
                 entity.Property(e => e.Nome).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.Email).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.SenhaHash).IsRequired();
+                entity.Property(e => e.Telefone).HasMaxLength(20).IsRequired(false);
                 entity.Property(e => e.DataCriacao).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            });
+
+            modelBuilder.Entity<Plano>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Nome).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Valor).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.DataCriacao).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            });
+
+            modelBuilder.Entity<Financeiro>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Valor).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.DataCriacao).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                entity.HasOne(f => f.Cliente)
+                      .WithMany(c => c.Financeiros)
+                      .HasForeignKey(f => f.ClienteId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<Agendamento>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.DataCriacao).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                entity.HasOne(a => a.Cliente)
+                      .WithMany(c => c.Agendamentos)
+                      .HasForeignKey(a => a.ClienteId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }
