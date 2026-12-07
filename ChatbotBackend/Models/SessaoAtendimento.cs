@@ -28,8 +28,19 @@ namespace ChatbotBackend.Models
         [Column("resumo_tags")]
         public string? ResumoTags { get; set; }
 
+        // Novos campos para suporte ao Atendimento Humano (RF009/RF023)
+        [Column("administrador_id")]
+        public Guid? AdministradorId { get; set; }
+
+        [Column("status_atendimento")]
+        [MaxLength(30)]
+        public string StatusAtendimento { get; set; } = "BOT"; // BOT, AGUARDANDO_HUMANO, EM_ATENDIMENTO_HUMANO
+
         [ForeignKey("ClienteId")]
         public virtual Cliente? Cliente { get; set; }
+
+        [ForeignKey("AdministradorId")]
+        public virtual Administrador? Administrador { get; set; }
 
         public virtual ICollection<HistoricoMensagem> Mensagens { get; set; } = new List<HistoricoMensagem>();
     }

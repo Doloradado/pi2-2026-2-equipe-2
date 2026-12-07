@@ -51,12 +51,54 @@ namespace ChatbotBackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("TokenExpiracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenRecuperacao")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
                     b.ToTable("Administradores");
+                });
+
+            modelBuilder.Entity("ChatbotBackend.Models.Agendamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateTime>("DataHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.ToTable("agendamentos");
                 });
 
             modelBuilder.Entity("ChatbotBackend.Models.Cliente", b =>
@@ -77,6 +119,10 @@ namespace ChatbotBackend.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nome");
 
+                    b.Property<int?>("PlanoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("plano_id");
+
                     b.Property<string>("TelefoneWhatsapp")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -85,10 +131,49 @@ namespace ChatbotBackend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PlanoId");
+
                     b.HasIndex("TelefoneWhatsapp")
                         .IsUnique();
 
                     b.ToTable("clientes");
+                });
+
+            modelBuilder.Entity("ChatbotBackend.Models.Financeiro", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateTime?>("DataPagamento")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DataVencimento")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.ToTable("financeiro");
                 });
 
             modelBuilder.Entity("ChatbotBackend.Models.HistoricoMensagem", b =>
@@ -151,12 +236,46 @@ namespace ChatbotBackend.Migrations
                     b.ToTable("historico_mensagens");
                 });
 
+            modelBuilder.Entity("ChatbotBackend.Models.Plano", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataCriacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("planos");
+                });
+
             modelBuilder.Entity("ChatbotBackend.Models.SessaoAtendimento", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("AdministradorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("administrador_id");
 
                     b.Property<Guid>("ClienteId")
                         .HasColumnType("uuid")
@@ -182,11 +301,52 @@ namespace ChatbotBackend.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
 
+                    b.Property<string>("StatusAtendimento")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("BOT")
+                        .HasColumnName("status_atendimento");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("AdministradorId");
 
                     b.HasIndex("ClienteId");
 
                     b.ToTable("sessoes_atendimento");
+                });
+
+            modelBuilder.Entity("ChatbotBackend.Models.Agendamento", b =>
+                {
+                    b.HasOne("ChatbotBackend.Models.Cliente", "Cliente")
+                        .WithMany("Agendamentos")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
+                });
+
+            modelBuilder.Entity("ChatbotBackend.Models.Cliente", b =>
+                {
+                    b.HasOne("ChatbotBackend.Models.Plano", "Plano")
+                        .WithMany("Clientes")
+                        .HasForeignKey("PlanoId");
+
+                    b.Navigation("Plano");
+                });
+
+            modelBuilder.Entity("ChatbotBackend.Models.Financeiro", b =>
+                {
+                    b.HasOne("ChatbotBackend.Models.Cliente", "Cliente")
+                        .WithMany("Financeiros")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("ChatbotBackend.Models.HistoricoMensagem", b =>
@@ -202,18 +362,34 @@ namespace ChatbotBackend.Migrations
 
             modelBuilder.Entity("ChatbotBackend.Models.SessaoAtendimento", b =>
                 {
+                    b.HasOne("ChatbotBackend.Models.Administrador", "Administrador")
+                        .WithMany()
+                        .HasForeignKey("AdministradorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ChatbotBackend.Models.Cliente", "Cliente")
                         .WithMany("Sessoes")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Administrador");
+
                     b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("ChatbotBackend.Models.Cliente", b =>
                 {
+                    b.Navigation("Agendamentos");
+
+                    b.Navigation("Financeiros");
+
                     b.Navigation("Sessoes");
+                });
+
+            modelBuilder.Entity("ChatbotBackend.Models.Plano", b =>
+                {
+                    b.Navigation("Clientes");
                 });
 
             modelBuilder.Entity("ChatbotBackend.Models.SessaoAtendimento", b =>

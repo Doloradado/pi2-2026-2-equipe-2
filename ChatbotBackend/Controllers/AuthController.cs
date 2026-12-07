@@ -1,3 +1,4 @@
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -42,7 +43,6 @@ namespace ChatbotBackend.Controllers
                 return BadRequest(new { mensagem = "E-mail e senha são obrigatórios." });
             }
 
-            // 1. Busca o administrador pelo email
             var admin = await _context.Set<Administrador>()
                 .FirstOrDefaultAsync(a => a.Email == request.Email);
 
@@ -51,7 +51,6 @@ namespace ChatbotBackend.Controllers
                 return Unauthorized(new { mensagem = "Usuário ou senha inválidos." });
             }
 
-            // 2. Valida a senha usando o mesmo PasswordHasher do DbInitializer
             var passwordHasher = new PasswordHasher<Administrador>();
             var resultado = passwordHasher.VerifyHashedPassword(admin, admin.SenhaHash, request.Senha);
 
@@ -60,7 +59,6 @@ namespace ChatbotBackend.Controllers
                 return Unauthorized(new { mensagem = "Usuário ou senha inválidos." });
             }
 
-            // 3. Gera o Token JWT usando a chave configurada no Program.cs
             var tokenHandler = new JwtSecurityTokenHandler();
             var key = Encoding.ASCII.GetBytes("UmaChaveSuperSecretaParaOChatbotDaSprint4QueDeveTerMaisDe32Caracteres");
 
@@ -118,6 +116,7 @@ namespace ChatbotBackend.Controllers
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request)
         {
             if (!ModelState.IsValid)
@@ -131,12 +130,21 @@ namespace ChatbotBackend.Controllers
             var admin = await _context.Set<Administrador>().FindAsync(Guid.Parse(adminId));
             if (admin == null) return NotFound(new { mensagem = "Administrador não encontrado." });
 
-            // Atualiza os campos permitidos
+            var emailEmUso = await _context.Set<Administrador>()
+                .AnyAsync(a => a.Email == request.Email && a.Id != admin.Id);
+
+            if (emailEmUso)
+            {
+                return Conflict(new
+                {
+                    mensagem = "Este e-mail já está sendo utilizado por outro administrador."
+                });
+            }
+
             admin.Nome = request.Nome;
             admin.Email = request.Email;
             admin.Telefone = request.Telefone;
 
-            _context.Set<Administrador>().Update(admin);
             await _context.SaveChangesAsync();
 
             return Ok(new

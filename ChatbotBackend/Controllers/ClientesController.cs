@@ -49,6 +49,36 @@ namespace ChatbotBackend.Controllers
         }
 
         /// <summary>
+        /// Busca um cliente específico pelo número de telefone do WhatsApp (RF001).
+        /// </summary>
+        /// <param name="telefone">Número do telefone do WhatsApp.</param>
+        /// <response code="200">Retorna o cliente encontrado.</response>
+        /// <response code="404">Cliente não encontrado.</response>
+        /// <response code="401">Se não estiver autenticado.</response>
+        [HttpGet("telefone/{telefone}")]
+        [ProducesResponseType(typeof(ClienteResponseDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetClienteByTelefone(string telefone)
+        {
+            var cliente = await _context.Clientes
+                .FirstOrDefaultAsync(c => c.TelefoneWhatsapp == telefone);
+
+            if (cliente == null)
+                return NotFound(new { Erro = "Cliente não encontrado com este telefone." });
+
+            var clienteDto = new ClienteResponseDTO
+            {
+                Id = cliente.Id,
+                TelefoneWhatsapp = cliente.TelefoneWhatsapp,
+                Nome = cliente.Nome,
+                DataCadastro = cliente.DataCadastro
+            };
+
+            return Ok(clienteDto);
+        }
+
+        /// <summary>
         /// Cadastra um novo cliente validando duplicidade de telefone WhatsApp.
         /// </summary>
         /// <param name="dto">Dados para criação do cliente.</param>
