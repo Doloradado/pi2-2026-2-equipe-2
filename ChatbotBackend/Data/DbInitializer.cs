@@ -25,8 +25,7 @@ namespace ChatbotBackend.Data
             adminMaster.SenhaHash = passwordHasher.HashPassword(adminMaster, "Admin123@Seguro");
 
             context.Administradores.Add(adminMaster);
-            
-            // Salva as alterações no PostgreSQL
+            //Salva as alterações no PostgreSQL
             context.SaveChanges();
         }
     }

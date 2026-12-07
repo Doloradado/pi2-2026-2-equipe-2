@@ -20,7 +20,7 @@ namespace ChatbotBackend.Models
 
         [Required]
         [MaxLength(30)]
-        public string Status { get; set; } = "PENDENTE"; // PENDENTE, PAGO, CANCELADO
+        public string Status { get; set; } = "PENDENTE";
 
         public DateTime DataVencimento { get; set; }
         

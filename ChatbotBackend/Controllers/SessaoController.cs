@@ -37,7 +37,6 @@ namespace ChatbotBackend.Controllers
             var sessoes = await _sessaoService.GetSessoesAsync();
             return Ok(sessoes);
         }
-
         /// <summary>
         /// Obtém os detalhes de uma sessão de atendimento específica pelo ID.
         /// </summary>
@@ -53,7 +52,6 @@ namespace ChatbotBackend.Controllers
 
             return Ok(sessao);
         }
-
         /// <summary>
         /// Atualiza o resumo e as tags de uma sessão de atendimento (RF008 / RF022).
         /// </summary>

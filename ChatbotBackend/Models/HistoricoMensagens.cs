@@ -35,7 +35,7 @@ namespace ChatbotBackend.Models
         [Column("texto_transcrito")]
         public string? TextoTranscrito { get; set; }
 
-        [Column("intencao_identificada")] // Corrigido do MER (agora como string)
+        [Column("intencao_identificada")] 
         public string? IntencaoIdentificada { get; set; }
 
         [Column("data_envio")]

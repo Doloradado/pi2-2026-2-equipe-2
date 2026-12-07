@@ -34,8 +34,7 @@ namespace ChatbotBackend.Models
 
         [Column("status_atendimento")]
         [MaxLength(30)]
-        public string StatusAtendimento { get; set; } = "BOT"; // BOT, AGUARDANDO_HUMANO, EM_ATENDIMENTO_HUMANO
-
+        public string StatusAtendimento { get; set; } = "BOT";  // BOT, AGUARDANDO_HUMANO, EM_ATENDIMENTO_HUMANO
         [ForeignKey("ClienteId")]
         public virtual Cliente? Cliente { get; set; }
 

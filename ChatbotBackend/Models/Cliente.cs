@@ -24,6 +24,9 @@ namespace ChatbotBackend.Models
         [Column("data_cadastro")]
         public DateTime DataCadastro { get; set; } = DateTime.UtcNow;
 
+        [Column("excluido")]
+        public bool Excluido { get; set; } = false;
+
         // Chave estrangeira opcional para Plano
         [Column("plano_id")]
         public int? PlanoId { get; set; }

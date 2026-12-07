@@ -17,7 +17,7 @@ namespace ChatbotBackend.Models
         public string Email { get; set; } = string.Empty;
 
         [Required]
-        public string SenhaHash { get; set; } = string.Empty; // Nunca armazenar texto puro!
+        public string SenhaHash { get; set; } = string.Empty;
 
         [MaxLength(20)]
         public string? Telefone { get; set; }
