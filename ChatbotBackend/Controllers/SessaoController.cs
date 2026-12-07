@@ -5,9 +5,8 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ChatbotBackend.Data;
 using ChatbotBackend.Models;
+using ChatbotBackend.Repositories;
 using ChatbotBackend.Services;
 
 namespace ChatbotBackend.Controllers
@@ -18,12 +17,12 @@ namespace ChatbotBackend.Controllers
     [Produces("application/json")]
     public class SessaoController : ControllerBase
     {
-        private readonly AppDbContext _context;
+        private readonly ISessaoRepository _sessaoRepository;
         private readonly ISessaoService _sessaoService;
 
-        public SessaoController(AppDbContext context, ISessaoService sessaoService)
+        public SessaoController(ISessaoRepository sessaoRepository, ISessaoService sessaoService)
         {
-            _context = context;
+            _sessaoRepository = sessaoRepository;
             _sessaoService = sessaoService;
         }
 
@@ -65,13 +64,12 @@ namespace ChatbotBackend.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> AtualizarResumoSessao(Guid id, [FromBody] AtualizarResumoRequest request)
         {
-            var sessao = await _context.SessoesAtendimento.FindAsync(id);
+            var sessao = await _sessaoRepository.GetByIdAsync(id);
             if (sessao == null)
                 return NotFound(new { mensagem = "Sessão não encontrada." });
 
             sessao.ResumoTags = request.ResumoTags;
-            _context.SessoesAtendimento.Update(sessao);
-            await _context.SaveChangesAsync();
+            await _sessaoRepository.UpdateAsync(sessao);
 
             return Ok(new { mensagem = "Resumo e tags da sessão atualizados com sucesso!" });
         }
@@ -91,15 +89,14 @@ namespace ChatbotBackend.Controllers
             if (string.IsNullOrEmpty(adminIdClaim) || !Guid.TryParse(adminIdClaim, out var adminId))
                 return Unauthorized();
 
-            var sessao = await _context.SessoesAtendimento.FindAsync(id);
+            var sessao = await _sessaoRepository.GetByIdAsync(id);
             if (sessao == null)
                 return NotFound(new { mensagem = "Sessão não encontrada." });
 
             sessao.AdministradorId = adminId;
             sessao.StatusAtendimento = "EM_ATENDIMENTO_HUMANO";
             
-            _context.SessoesAtendimento.Update(sessao);
-            await _context.SaveChangesAsync();
+            await _sessaoRepository.UpdateAsync(sessao);
 
             return Ok(new 
             { 
