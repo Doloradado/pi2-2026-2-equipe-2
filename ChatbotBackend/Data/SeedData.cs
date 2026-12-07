@@ -36,16 +36,22 @@ namespace ChatbotBackend.Data
             context.Clientes.AddRange(clientes);
             context.SaveChanges();
 
-            // Criando sessões com status variados para testar filtros
+            // Criando sessões com status variados para testar filtros (status padronizado e DataFim tratada)
             var sessoes = new List<SessaoAtendimento>();
-            string[] statusList = { "EM_ANDAMENTO", "FINALIZADA", "PENDENTE" };
+            string[] statusList = { "EM_ANDAMENTO", "FINALIZADA", "AGUARDANDO_RETORNO" };
             
             for (int i = 0; i < clientes.Count; i++)
             {
+                var status = statusList[i % statusList.Length];
+                var dataInicio = DateTime.UtcNow.AddDays(-i);
+                DateTime? dataFim = status == "FINALIZADA" ? dataInicio.AddMinutes(30) : null;
+
                 sessoes.Add(new SessaoAtendimento 
                 { 
                     ClienteId = clientes[i].Id, 
-                    Status = statusList[i % statusList.Length] 
+                    Status = status,
+                    DataInicio = dataInicio,
+                    DataFim = dataFim
                 });
             }
             context.SessoesAtendimento.AddRange(sessoes);
