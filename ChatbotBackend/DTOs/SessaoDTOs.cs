@@ -1,5 +1,5 @@
+
 using System;
-using System.Collections.Generic;
 
 namespace ChatbotBackend.DTOs
 {
@@ -8,11 +8,11 @@ namespace ChatbotBackend.DTOs
         public Guid Id { get; set; }
         public Guid ClienteId { get; set; }
         public string? Status { get; set; }
+        public string StatusAtendimento { get; set; } = "BOT";
         public DateTime DataInicio { get; set; }
         public DateTime? DataFim { get; set; }
         public string? ResumoTags { get; set; }
     }
-
 
     public class MensagemResponseDTO
     {
@@ -23,5 +23,4 @@ namespace ChatbotBackend.DTOs
         public string? TipoMidia { get; set; }
         public DateTime DataEnvio { get; set; }
     }
-
 }

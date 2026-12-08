@@ -19,14 +19,19 @@ namespace ChatbotBackend.Models
         [Required]
         public string SenhaHash { get; set; } = string.Empty;
 
+        [Required]
+        [MaxLength(20)]
+        public string TipoUsuario { get; set; } = "ADMIN";
+
         [MaxLength(20)]
         public string? Telefone { get; set; }
 
-        // Novos campos para suporte à Recuperação de Senha (RF019)
         [MaxLength(255)]
         public string? TokenRecuperacao { get; set; }
 
         public DateTime? TokenExpiracao { get; set; }
+
+        public int TentativasRecuperacao { get; set; } = 0;
 
         public DateTime DataCriacao { get; set; } = DateTime.UtcNow;
     }

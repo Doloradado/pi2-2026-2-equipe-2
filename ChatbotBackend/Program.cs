@@ -1,3 +1,4 @@
+
 using Microsoft.EntityFrameworkCore;
 using ChatbotBackend.Data;
 using ChatbotBackend.Services;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using System.Net.Http.Headers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +49,7 @@ builder.Services.AddSwaggerGen(c =>
 
     var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
     var xmlPath = System.IO.Path.Combine(AppContext.BaseDirectory, xmlFile);
+
     if (System.IO.File.Exists(xmlPath))
     {
         c.IncludeXmlComments(xmlPath);
@@ -61,10 +64,28 @@ builder.Services.AddControllers()
     });
 
 builder.Services.AddHttpClient<GeminiService>();
+
+// Cliente HTTP para comunicação com o serviço WhatsApp
+builder.Services.AddHttpClient("WhatsApp", client =>
+{
+    var baseUrl = builder.Configuration["WhatsApp:BaseUrl"]
+        ?? "http://127.0.0.1:3001/";
+
+    client.BaseAddress = new Uri(baseUrl);
+
+    var token = builder.Configuration["WhatsApp:ApiToken"];
+
+    if (!string.IsNullOrWhiteSpace(token))
+    {
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+    }
+});
+
 builder.Services.AddScoped<IClienteService, ClienteService>();
 builder.Services.AddScoped<ISessaoService, SessaoService>();
 
-// Registo dos Repositórios
+// Registro dos repositórios
 builder.Services.AddScoped<IClienteRepository, ClienteRepository>();
 builder.Services.AddScoped<ISessaoRepository, SessaoRepository>();
 builder.Services.AddScoped<IMensagemRepository, MensagemRepository>();
@@ -73,8 +94,9 @@ builder.Services.AddScoped<IAdministradorRepository, AdministradorRepository>();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Configuração de Autenticação JWT
+// Configuração de autenticação JWT
 var chaveSecreta = "UmaChaveSuperSecretaParaOChatbotDaSprint4QueDeveTerMaisDe32Caracteres";
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -86,6 +108,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = false
         };
     });
+
 builder.Services.AddAuthorization();
 
 builder.Services.AddCors(options =>
@@ -105,11 +128,12 @@ app.UseCors("PermitirFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Swagger habilitado em qualquer ambiente (incluindo Produção no Render)
+// Swagger
 app.UseSwagger(c =>
 {
     c.SerializeAsV2 = true;
 });
+
 app.UseSwaggerUI();
 
 app.MapGet("/", () => "API do Chatbot do Personal Trainer rodando com sucesso! 🚀")
@@ -117,7 +141,7 @@ app.MapGet("/", () => "API do Chatbot do Personal Trainer rodando com sucesso! �
 
 app.MapControllers();
 
-// Bloco para executar as migrações e os seeds automaticamente ao iniciar a aplicação
+// Migrações e seeds
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -125,13 +149,9 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
-        // Aplica as migrações pendentes no PostgreSQL (Supabase) automaticamente
         context.Database.Migrate();
 
-        // 1. Inicializa o Administrador padrão com hash seguro
         DbInitializer.Initialize(context);
-
-        // 2. Inicializa os clientes e dados de teste em volume adequado
         SeedData.Initialize(context);
     }
     catch (Exception ex)
@@ -140,6 +160,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// Configura a porta dinâmica exigida pelo ambiente de deploy (Render/Docker)
+// Porta dinâmica para Render/Docker
 var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
+
 app.Run($"http://0.0.0.0:{port}");

@@ -26,6 +26,7 @@ namespace ChatbotBackend.Services
                     Id = s.Id,
                     ClienteId = s.ClienteId,
                     Status = s.Status ?? string.Empty,
+                    StatusAtendimento = s.StatusAtendimento,
                     DataInicio = s.DataInicio,
                     DataFim = s.DataFim,
                     ResumoTags = s.ResumoTags
@@ -77,9 +78,7 @@ namespace ChatbotBackend.Services
 
             return mensagem;
         }
-        // ====================================================================
-        // NOVOS MÉTODOS - Complemento do CRUD de Sessões e Histórico
-        // ====================================================================
+
         public async Task<SessaoResponseDTO?> GetSessaoPorIdAsync(Guid id)
         {
             var sessao = await _context.SessoesAtendimento.FindAsync(id);
@@ -90,6 +89,7 @@ namespace ChatbotBackend.Services
                 Id = sessao.Id,
                 ClienteId = sessao.ClienteId,
                 Status = sessao.Status ?? string.Empty,
+                StatusAtendimento = sessao.StatusAtendimento,
                 DataInicio = sessao.DataInicio,
                 DataFim = sessao.DataFim,
                 ResumoTags = sessao.ResumoTags
@@ -102,11 +102,23 @@ namespace ChatbotBackend.Services
             if (sessao == null) return false;
 
             sessao.Status = novoStatus ?? string.Empty;
-            
+
             if (!string.IsNullOrEmpty(novoStatus) && novoStatus.ToUpper() == "FINALIZADA")
             {
                 sessao.DataFim = DateTime.UtcNow;
             }
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> TransferirParaAtendimentoHumanoAsync(Guid id, string motivo, string resumo)
+        {
+            var sessao = await _context.SessoesAtendimento.FindAsync(id);
+            if (sessao == null) return false;
+
+            sessao.StatusAtendimento = "AGUARDANDO_HUMANO";
+            sessao.ResumoTags = $"Motivo da transferência: {motivo}\n\nResumo:\n{resumo}";
 
             await _context.SaveChangesAsync();
             return true;
