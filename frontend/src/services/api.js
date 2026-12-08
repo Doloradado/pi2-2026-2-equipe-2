@@ -1,4 +1,5 @@
 const API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Chatbot`;
+const AUTH_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Auth`;
 
 function getHeaders(json = false) {
   const token = localStorage.getItem("token");
@@ -75,4 +76,26 @@ export async function getMensagens(sessaoId) {
   });
 
   return tratarResposta(response, "Erro ao buscar mensagens.");
+}
+
+export async function getPerfil() {
+  const response = await fetch(`${AUTH_API_URL}/perfil`, {
+    headers: getHeaders(),
+  });
+
+  return tratarResposta(response, "Erro ao buscar perfil.");
+}
+
+export async function atualizarPerfil(dados) {
+  const response = await fetch(`${AUTH_API_URL}/perfil`, {
+    method: "PUT",
+    headers: getHeaders(true),
+    body: JSON.stringify({
+      nome: dados.nome,
+      email: dados.email,
+      telefone: dados.telefone ?? null,
+    }),
+  });
+
+  return tratarResposta(response, "Erro ao atualizar perfil.");
 }
