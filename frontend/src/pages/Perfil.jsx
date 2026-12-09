@@ -1,15 +1,24 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import BaseHeader from "../components/BaseHeader"
 import BaseBackButton from "../components/BaseBackButton"
+import { getPerfil, atualizarPerfil } from "../services/api";
 
 function Perfil() {
+    const [nome, setNome] = useState("")
+    const [email, setEmail] = useState("")
+    const [telefone, setTelefone] = useState("")
+
+    const [carregando, setCarregando] = useState(true)
+    const [erro, setErro] = useState("")
+
     const [modalEmailAberto, setModalEmailAberto] = useState(false)
-    const email = "wilson@email.com"
+    const [salvandoEmail, setSalvandoEmail] = useState(false)
+
     const [senha, setSenha] = useState("")
     const [novoEmail, setNovoEmail] = useState("")
 
     const [modalTelefoneAberto, setModalTelefoneAberto] = useState(false)
-    const telefone = "(88) 9XXXX-XXXX"
+    const [salvandoTelefone, setSalvandoTelefone] = useState(false)
     const [novoTelefone, setNovoTelefone] = useState("")
 
     const [errosEmail, setErrosEmail] = useState({
@@ -22,6 +31,24 @@ function Perfil() {
     })
     const [mensagemEmail, setMensagemEmail] = useState("")
     const [mensagemTelefone, setMensagemTelefone] = useState("")
+    useEffect(() => {
+        async function carregarPerfil() {
+            try {
+                await new Promise(resolve => setTimeout(resolve, 3000))
+                const dados = await getPerfil()
+                await new Promise(resolve => setTimeout(resolve, 3000))
+                setNome(dados.nome ?? "")
+                setEmail(dados.email ?? "")
+                setTelefone(dados.telefone ?? "")
+            } catch (error) {
+                setErro(error.message || "Erro ao carregar perfil.")
+            } finally {
+                setCarregando(false)
+            }
+        }
+
+        carregarPerfil()
+    }, [])
     function formatarTelefone(valor) {
         const digitos = valor.replace(/\D/g, "").slice(0, 11)
 
@@ -72,6 +99,42 @@ function Perfil() {
 
         return Object.values(novosErros).every((erro) => erro === "")
     }
+    async function confirmarAlteracaoEmail() {
+        setMensagemEmail("")
+
+        if (!validarFormularioEmail()) {
+            return
+        }
+
+        setSalvandoEmail(true)
+
+        try {
+            const resposta = await atualizarPerfil({
+                nome,
+                email: novoEmail.trim(),
+                telefone,
+            })
+
+            await new Promise(resolve => setTimeout(resolve, 3000))
+
+            const usuarioAtualizado = resposta.usuario ?? {}
+
+            setNome(usuarioAtualizado.nome ?? nome)
+            setEmail(usuarioAtualizado.email ?? novoEmail.trim())
+            setTelefone(usuarioAtualizado.telefone ?? telefone)
+
+            setNovoEmail("")
+            setSenha("")
+
+            setMensagemEmail("E-mail atualizado com sucesso.")
+        } catch (error) {
+            setMensagemEmail(
+                error.message || "Erro ao atualizar e-mail."
+            )
+        } finally {
+            setSalvandoEmail(false)
+        }
+    }
     function validarFormularioTelefone() {
         const novosErros = {
             novoTelefone: "",
@@ -98,6 +161,44 @@ function Perfil() {
 
         return Object.values(novosErros).every((erro) => erro === "")
     }
+    async function confirmarAlteracaoTelefone() {
+        setMensagemTelefone("")
+
+        if (!validarFormularioTelefone()) {
+            return
+        }
+
+        setSalvandoTelefone(true)
+
+        try {
+            await new Promise(resolve => setTimeout(resolve, 3000))
+            
+            const resposta = await atualizarPerfil({
+                nome,
+                email,
+                telefone: novoTelefone.trim(),
+            })
+
+            await new Promise(resolve => setTimeout(resolve, 3000))
+
+            const usuarioAtualizado = resposta.usuario ?? {}
+
+            setNome(usuarioAtualizado.nome ?? nome)
+            setEmail(usuarioAtualizado.email ?? email)
+            setTelefone(usuarioAtualizado.telefone ?? novoTelefone.trim())
+
+            setNovoTelefone("")
+            setSenha("")
+
+            setMensagemTelefone("Telefone atualizado com sucesso.")
+        } catch (error) {
+            setMensagemTelefone(
+                error.message || "Erro ao atualizar telefone."
+            )
+        } finally {
+            setSalvandoTelefone(false)
+        }
+    }
     return (
         <main className="min-h-screen bg-[#252121] text-white">
             <BaseHeader />
@@ -109,8 +210,19 @@ function Perfil() {
                 </h1>
 
                 <p className="font-instrument mt-2 text-[24px] font-bold text-white">
-                    Wilson Meirelles
+                    {nome}
                 </p>
+                {carregando && (
+                    <p className="mt-2 text-gray-300">
+                        Carregando perfil...
+                    </p>
+                )}
+
+                {erro && (
+                    <p role="alert" className="mt-2 text-red-400">
+                        {erro}
+                    </p>
+                )}
 
                 <div className="mt-8 flex flex-col gap-6">
 
@@ -253,20 +365,11 @@ function Perfil() {
 
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setMensagemEmail("")
-
-                                    if (!validarFormularioEmail()) {
-                                        return
-                                    }
-
-                                    setMensagemEmail(
-                                        "Os campos são válidos, mas a alteração ainda depende da integração com o servidor."
-                                    )
-                                }}
+                                onClick={confirmarAlteracaoEmail}
+                                disabled={salvandoEmail}
                                 className="font-inter rounded-xl bg-[#AD1818] px-6 py-3 text-[20px] font-bold text-white hover:bg-[#780606]"
                             >
-                                confirmar
+                                {salvandoEmail ? "Salvando..." : "confirmar"}
                             </button>
                         </div>
 
@@ -377,20 +480,11 @@ function Perfil() {
 
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setMensagemTelefone("")
-
-                                    if (!validarFormularioTelefone()) {
-                                        return
-                                    }
-
-                                    setMensagemTelefone(
-                                        "Os campos são válidos, mas a alteração ainda depende da integração com o servidor."
-                                    )
-                                }}
+                                onClick={confirmarAlteracaoTelefone}
+                                disabled={salvandoTelefone}
                                 className="font-inter rounded-xl bg-[#AD1818] px-6 py-3 text-[20px] font-bold text-white hover:bg-[#780606]"
                             >
-                                confirmar
+                                {salvandoTelefone ? "Salvando..." : "confirmar"}
                             </button>
                         </div>
 

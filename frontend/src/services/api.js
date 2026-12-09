@@ -18,7 +18,15 @@ async function tratarResposta(response, mensagemErro) {
   }
 
   if (!response.ok) {
-    throw new Error(mensagemErro);
+    let dadosErro;
+
+    try {
+      dadosErro = await response.json();
+    }
+    catch {
+      throw new Error(mensagemErro);
+    }
+    throw new Error(dadosErro?.mensagem || mensagemErro);
   }
 
   return await response.json();
