@@ -5,7 +5,12 @@ import { useParams } from "react-router-dom";
 import BaseHeader from "../components/BaseHeader";
 import BaseBackButton from "../components/BaseBackButton";
 
-import { getMensagens } from "../services/api";
+import {
+  getMensagens,
+  getSessaoPorId,
+  assumirAtendimento as assumirAtendimentoApi
+}
+  from "../services/api";
 
 function AtendimentoDetalhe() {
   const { id } = useParams();
@@ -15,6 +20,12 @@ function AtendimentoDetalhe() {
   const [erro, setErro] = useState("");
   const [modalAberto, setModalAberto] = useState(false);
 
+  const [assumindo, setAssumindo] = useState(false);
+  const [statusAtendimento, setStatusAtendimento] = useState("");
+  const [sucesso, setSucesso] = useState("");
+  const [erroAssumir, setErroAssumir] = useState("");
+
+
   useEffect(() => {
     let ativo = true;
 
@@ -23,14 +34,20 @@ function AtendimentoDetalhe() {
         setCarregando(true);
         setErro("");
 
-        const mensagens = await getMensagens(id);
+        const [mensagens, sessao] = await Promise.all([
+          getMensagens(id),
+          getSessaoPorId(id),
+        ]);
 
         if (ativo) {
           setConversa(Array.isArray(mensagens) ? mensagens : []);
+          setStatusAtendimento(sessao.statusAtendimento ?? "");
         }
-      } catch {
+      } catch (error) {
         if (ativo) {
-          setErro("Não foi possível carregar o histórico da conversa.");
+          setErro(
+            error.message || "Não foi possível carregar o histórico da conversa."
+          );
         }
       } finally {
         if (ativo) {
@@ -63,12 +80,30 @@ function AtendimentoDetalhe() {
       minute: "2-digit",
     });
   }
+  async function confirmarAssumirAtendimento() {
+    try {
+      setAssumindo(true);
+      setErroAssumir("");
+      setErro("");
+      setSucesso("");
 
-  function assumirAtendimento() {
-    setModalAberto(false);
-    setErro(
-      "A função de assumir atendimento ainda não está disponível no backend.",
-    );
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      const resultado = await assumirAtendimentoApi(id);
+
+      setStatusAtendimento(resultado.statusAtendimento);
+      setModalAberto(false);
+
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      setSucesso(resultado.mensagem);
+    } catch (error) {
+      setErroAssumir(
+        error.message || "Não foi possível assumir o atendimento."
+      );
+    } finally {
+      setAssumindo(false);
+    }
   }
 
   if (carregando) {
@@ -100,6 +135,11 @@ function AtendimentoDetalhe() {
         {erro && (
           <p className="mb-6 text-red-400" role="alert">
             {erro}
+          </p>
+        )}
+        {sucesso && (
+          <p className="mb-6 text-green-400" role="status">
+            {sucesso}
           </p>
         )}
 
@@ -143,13 +183,12 @@ function AtendimentoDetalhe() {
                         mensagem.idMensagemWhatsapp ??
                         `${id}-${indice}`
                       }
-                      className={`flex flex-col ${
-                        mensagemSistema
-                          ? "items-center"
-                          : mensagemCliente
-                            ? "items-start"
-                            : "items-end"
-                      }`}
+                      className={`flex flex-col ${mensagemSistema
+                        ? "items-center"
+                        : mensagemCliente
+                          ? "items-start"
+                          : "items-end"
+                        }`}
                     >
                       {mensagemSistema ? (
                         <div className="my-4 rounded-xl bg-[#353333] px-4 py-3 text-center">
@@ -168,11 +207,10 @@ function AtendimentoDetalhe() {
                           </p>
 
                           <div
-                            className={`max-w-[90%] rounded-xl p-4 ${
-                              mensagemCliente
-                                ? "bg-[#114BB8] text-white"
-                                : "bg-[#0D6720] text-white"
-                            }`}
+                            className={`max-w-[90%] rounded-xl p-4 ${mensagemCliente
+                              ? "bg-[#114BB8] text-white"
+                              : "bg-[#0D6720] text-white"
+                              }`}
                           >
                             <p className="font-plex text-[18px] font-medium break-words">
                               {conteudo}
@@ -193,13 +231,24 @@ function AtendimentoDetalhe() {
         </section>
 
         <div className="mt-6 flex justify-end">
-          <button
-            type="button"
-            onClick={() => setModalAberto(true)}
-            className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[20px] font-semibold text-white hover:bg-[#780606]"
-          >
-            Assumir atendimento
-          </button>
+          {statusAtendimento === "EM_ATENDIMENTO_HUMANO" ? (
+            <button
+              type="button"
+              disabled
+              className="font-plex rounded-xl bg-gray-600 px-6 py-3 text-[20px] font-semibold text-white cursor-not-allowed"
+            >
+              Atendimento assumido
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModalAberto(true)}
+              disabled={assumindo}
+              className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[20px] font-semibold text-white hover:bg-[#780606] disabled:opacity-50"
+            >
+              Assumir Atendimento
+            </button>
+          )}
         </div>
       </div>
 
@@ -209,6 +258,11 @@ function AtendimentoDetalhe() {
             <h2 className="font-instrument text-[24px] font-bold">
               Assumir atendimento?
             </h2>
+            {erroAssumir && (
+              <p className="mt-4 text-red-400" role="alert">
+                {erroAssumir}
+              </p>
+            )}
 
             <p className="font-inter mt-3 text-[16px] text-gray-300">
               Você deseja assumir o atendimento desta sessão?
@@ -218,6 +272,7 @@ function AtendimentoDetalhe() {
               <button
                 type="button"
                 onClick={() => setModalAberto(false)}
+                disabled={assumindo}
                 className="font-inter rounded-xl px-5 py-2 text-[20px] font-bold text-gray-300 hover:text-white"
               >
                 Cancelar
@@ -225,16 +280,17 @@ function AtendimentoDetalhe() {
 
               <button
                 type="button"
-                onClick={assumirAtendimento}
-                className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[18px] font-bold text-white hover:bg-[#780606]"
-              >
-                Confirmar
+                onClick={confirmarAssumirAtendimento}
+                disabled={assumindo}
+                className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[18px] font-bold text-white hover:bg-[#780606] disabled:opacity-50">
+                {assumindo ? "Assumindo..." : "Confirmar"}
               </button>
             </div>
           </div>
         </div>
-      )}
-    </main>
+      )
+      }
+    </main >
   );
 }
 
