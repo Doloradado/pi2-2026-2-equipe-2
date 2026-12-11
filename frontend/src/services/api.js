@@ -1,5 +1,6 @@
 const API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Chatbot`;
 const AUTH_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Auth`;
+const SESSAO_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Sessao`;
 
 function getHeaders(json = false) {
   const token = localStorage.getItem("token");
@@ -85,7 +86,12 @@ export async function getMensagens(sessaoId) {
 
   return tratarResposta(response, "Erro ao buscar mensagens.");
 }
-
+export async function getSessaoPorId(sessaoId) {
+  const response = await fetch(`${API_URL}/sessoes/${sessaoId}`, {
+    headers: getHeaders(),
+  });
+  return tratarResposta(response, "Erro ao buscar sessão.");
+}
 export async function getPerfil() {
   const response = await fetch(`${AUTH_API_URL}/perfil`, {
     headers: getHeaders(),
@@ -106,4 +112,13 @@ export async function atualizarPerfil(dados) {
   });
 
   return tratarResposta(response, "Erro ao atualizar perfil.");
+}
+
+export async function assumirAtendimento(sessaoId) {
+  const response = await fetch(`${SESSAO_API_URL}/${sessaoId}/assumir`, {
+    method: "PUT",
+    headers: getHeaders(),
+  });
+  return tratarResposta(response, "Erro ao assumir atendimento");
+
 }
