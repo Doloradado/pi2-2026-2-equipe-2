@@ -56,7 +56,11 @@ export async function fazerLogin(email, senha) {
   const dados = await response.json();
 
   if (!response.ok) {
-    throw new Error(dados.mensagem || "E-mail ou senha inválidos.");
+    const mensagemErro = response.status === 401
+      ? "Seu Email e/ou senha estão incorretas, tente novamente"
+      : dados.mensagem || "Não foi possível realizar o login.";
+
+    throw new Error(mensagemErro);
   }
 
   return dados;

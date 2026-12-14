@@ -46,6 +46,22 @@ function Login() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#252121] gap-6">
+      {erro && (
+        <div
+          role="alert"
+          className="flex w-[330px] max-w-full min-h-[56px] items-center gap-3 border-2 border-red-600 bg-[#AD1818]/10 px-2 py-2 text-white"
+        >
+          <img
+            src="/imagens/x_com_elipse.svg"
+            alt="Ícone de erro"
+            className="w-6 h-6 shrink-0"
+          />
+
+          <p className="font-inter flex-1 text-[13px] leading-[16px]">
+            {erro}
+          </p>
+        </div>
+      )}
       <img src="/imagens/logo.svg" alt="Logo" className="w-48" />
 
       <h1 className="text-white font-semibold text-[24px] leading-[100%]">
@@ -69,8 +85,6 @@ function Login() {
         value={senha}
         onChange={(e) => setSenha(e.target.value)}
       />
-
-      {erro && <p className="text-red-400 text-sm">{erro}</p>}
 
       <BaseButton
         texto={carregando ? "Entrando..." : "Acessar Painel"}
