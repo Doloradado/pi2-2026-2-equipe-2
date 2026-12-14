@@ -64,7 +64,6 @@ class AtendimentoService:
         contexto = self._obter_contexto_backend(session_id)
 
         status_atendimento = contexto.get("statusAtendimento") or "BOT"
-
         sessao.resumo_persistido = contexto.get("resumoTags") or ""
 
         if status_atendimento in (
@@ -89,6 +88,8 @@ class AtendimentoService:
 
         ultima_mensagem = sessao.historico[-1] if sessao.historico else None
 
+        # No WhatsApp, a mensagem já foi persistida antes desta chamada.
+        # Em chamadas diretas à API, ela pode ainda não existir no Backend.
         if not (
             ultima_mensagem
             and ultima_mensagem.get("role") == "user"
@@ -103,85 +104,92 @@ class AtendimentoService:
 
         transferencia, motivo = identificar_transferencia_obrigatoria(mensagem)
 
-        try:
-            if transferencia:
-                resposta = {
-                    "resposta": (
-                        "Entendi. Esse assunto precisa de continuidade pela equipe. "
-                        "Vou sinalizar seu atendimento para Wilson ou um responsável."
-                    ),
-                    "transferencia_humana": True,
-                    "motivo_transferencia": motivo,
-                    "resumo_para_humano": "",
-                }
+        if transferencia:
+            resposta = {
+                "resposta": (
+                    "Entendi. Esse assunto precisa de continuidade pela equipe. "
+                    "Vou sinalizar seu atendimento para Wilson ou um responsável."
+                ),
+                "transferencia_humana": True,
+                "motivo_transferencia": motivo,
+                "resumo_para_humano": "",
+            }
 
-            elif identificar_saudacao(mensagem):
-                resposta = {
-                    "resposta": (
-                        "Olá! Sou o assistente virtual automático do Método HOOK. "
-                        "Como posso ajudar você?"
-                    ),
-                    "transferencia_humana": False,
-                    "motivo_transferencia": "",
-                    "resumo_para_humano": "",
-                }
+        elif identificar_saudacao(mensagem):
+            resposta = {
+                "resposta": (
+                    "Olá! Sou o assistente virtual automático do Método HOOK. "
+                    "Como posso ajudar você?"
+                ),
+                "transferencia_humana": False,
+                "motivo_transferencia": "",
+                "resumo_para_humano": "",
+            }
 
-            else:
-                conhecimento = self.conhecimento.obter_contexto(
-                    mensagem,
-                    sessao.historico[:-1],
+        else:
+            conhecimento = self.conhecimento.obter_contexto(
+                mensagem,
+                sessao.historico[:-1],
+            )
+
+            if sessao.resumo_persistido:
+                conhecimento += (
+                    "\n\nRESUMO ANTERIOR DA SESSÃO:\n"
+                    + sessao.resumo_persistido
+                    + "\n\nUtilize esse resumo como contexto complementar. "
+                    "Não o trate como uma mensagem nova do cliente."
                 )
 
-                if sessao.resumo_persistido:
-                    conhecimento += (
-                        "\n\nRESUMO ANTERIOR DA SESSÃO:\n"
-                        + sessao.resumo_persistido
-                        + "\n\nUtilize esse resumo como contexto complementar. "
-                        "Não o trate como uma mensagem nova do cliente."
-                    )
+            historico_modelo = [
+                {
+                    "role": "system",
+                    "content": conhecimento,
+                },
+                *sessao.historico[-MAX_HISTORY_MESSAGES:],
+            ]
 
-                historico_modelo = [
-                    {
-                        "role": "system",
-                        "content": conhecimento,
-                    },
-                    *sessao.historico[-MAX_HISTORY_MESSAGES:],
-                ]
+            resposta = self.ollama.responder(historico_modelo)
 
-                resposta = self.ollama.responder(historico_modelo)
+        if resposta["transferencia_humana"]:
+            motivo = (resposta.get("motivo_transferencia") or "").strip()
 
-            if resposta["transferencia_humana"]:
+            resposta["motivo_transferencia"] = (
+                motivo or "Necessidade de continuidade pela equipe"
+            )
+
+            # Reutiliza o resumo que o modelo já gerou.
+            # Só faz outra chamada quando não existe resumo válido.
+            resumo = resposta.get("resumo_para_humano")
+
+            if not isinstance(resumo, str) or not resumo.strip():
                 resumo = self._gerar_resumo_ia(
                     sessao.historico,
                     resposta["motivo_transferencia"],
                     sessao.resumo_persistido,
                 )
 
-                resposta["resumo_para_humano"] = resumo
+            resposta["resumo_para_humano"] = resumo.strip()
 
-            sessao.historico.append(
-                {
-                    "role": "assistant",
-                    "content": resposta["resposta"],
-                }
+        sessao.historico.append(
+            {
+                "role": "assistant",
+                "content": resposta["resposta"],
+            }
+        )
+
+        if resposta["transferencia_humana"]:
+            self._registrar_transferencia(
+                session_id,
+                sessao,
+                resposta,
             )
 
-            if resposta["transferencia_humana"]:
-                self._registrar_transferencia(
-                    session_id,
-                    sessao,
-                    resposta,
-                )
-
-            return {
-                **resposta,
-                "status_atendimento": (
-                    "AGUARDANDO_HUMANO" if sessao.aguardando_humano else "BOT"
-                ),
-            }
-
-        except Exception:
-            raise
+        return {
+            **resposta,
+            "status_atendimento": (
+                "AGUARDANDO_HUMANO" if sessao.aguardando_humano else "BOT"
+            ),
+        }
 
     def _obter_contexto_backend(self, session_id: UUID) -> dict:
         if not BACKEND_API_KEY:
@@ -199,7 +207,6 @@ class AtendimentoService:
             )
 
             resposta.raise_for_status()
-
             contexto = resposta.json()
 
             if not isinstance(contexto, dict):
@@ -228,7 +235,8 @@ class AtendimentoService:
             if not isinstance(mensagem, dict):
                 continue
 
-            remetente = str(mensagem.get("remetente", "")).upper()
+            remetente = str(mensagem.get("remetente", "")).strip().upper()
+
             conteudo = mensagem.get("conteudo", "")
 
             if not isinstance(conteudo, str) or not conteudo.strip():
@@ -317,11 +325,8 @@ class AtendimentoService:
         sessao: SessaoLocal,
         resposta: dict,
     ) -> None:
-        motivo = (
-            resposta.get("motivo_transferencia") or "Avaliação da equipe necessária"
-        )
-
-        resumo = resposta.get("resumo_para_humano", "").strip()
+        motivo = resposta["motivo_transferencia"]
+        resumo = resposta["resumo_para_humano"].strip()
 
         if not resumo:
             raise RuntimeError(
@@ -362,4 +367,5 @@ class AtendimentoService:
         )
 
     def reiniciar_sessao(self, session_id: UUID) -> bool:
+        """Remove somente o estado temporário local da sessão."""
         return self.sessoes.pop(session_id, None) is not None

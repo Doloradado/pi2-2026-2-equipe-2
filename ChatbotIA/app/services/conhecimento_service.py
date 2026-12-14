@@ -8,66 +8,60 @@ class ConhecimentoService:
     MAX_SECOES = 4
     MAX_MENSAGENS_HISTORICO = 4
 
-    MODALIDADES_ALTERNATIVAS = (
-        "mensal",
-        "semestral",
-        "anual",
-        "seis meses",
-        "seis mes",
-        "doze meses",
-        "doze mes",
-        "6 meses",
-        "12 meses",
-    )
+    MODALIDADES = {
+        "trimestral": "trimestral",
+        "mensal": "mensal",
+        "semestral": "semestral",
+        "anual": "anual",
+        "seis meses": "semestral",
+        "6 meses": "semestral",
+        "doze meses": "anual",
+        "12 meses": "anual",
+    }
 
     REFERENCIAS_AO_CONTEXTO = (
-        "e esse",
-        "e essa",
-        "e o outro",
-        "e a outra",
         "e quanto",
-        "e como",
-        "nesse caso",
-        "nesse plano",
-        "esse plano",
-        "essa opcao",
+        "quanto custa",
+        "qual o valor",
+        "e o preco",
+        "o que inclui",
         "ele inclui",
         "ela inclui",
-        "essa dificuldade",
-        "essa situacao",
-        "isso",
-        "tambem",
-        "ainda",
-        "mesmo assim",
-        "so que",
-        "porem",
-        "mas",
+        "e esse",
+        "e essa",
+        "nesse plano",
+        "esse plano",
+        "essa modalidade",
+        "e a duracao",
+        "e o pagamento",
+        "e o parcelamento",
+        "me fale mais",
+        "mais detalhes",
     )
 
     PALAVRAS_CHAVE = {
-        "institucional": [
+        "institucional": (
             "metodo hook",
             "consultoria",
             "o que e",
             "quem e",
             "sobre a consultoria",
             "quem e wilson",
-        ],
-        "atendimento": [
+        ),
+        "atendimento": (
             "como funciona",
             "funcionamento",
             "como trabalha",
             "como acontece",
             "etapas",
             "processo",
-        ],
-        "dificuldades": [
+        ),
+        "dificuldades": (
             "motivacao",
             "desanimo",
             "desistir",
             "constancia",
             "dificuldade",
-            "dificuldades",
             "disciplina",
             "frequencia",
             "manter os treinos",
@@ -79,13 +73,11 @@ class ConhecimentoService:
             "ja tentei",
             "tentativas",
             "perder peso",
-        ],
-        "recursos": [
+        ),
+        "recursos": (
             "treino",
-            "treinos",
             "treinamento",
             "exercicio",
-            "exercicios",
             "academia",
             "casa",
             "aplicativo",
@@ -99,46 +91,13 @@ class ConhecimentoService:
             "suporte",
             "servicos",
             "beneficio",
-            "beneficios",
             "vantagem",
-            "vantagens",
             "diferencial",
-            "diferenciais",
             "o que oferece",
-            "o que inclui",
             "o que tem",
             "personaliza",
-            "personalizar",
-            "personalizacao",
-        ],
-        "plano_trimestral": [
-            "trimestral",
-            "plano trimestral",
-            "349 90",
-            "parcelamento",
-            "parcelar",
-        ],
-        "outras_modalidades": [
-            "quais planos",
-            "quais sao os planos",
-            "quais modalidades",
-            "quais sao as modalidades",
-            "outros planos",
-            "outro plano",
-            "outras modalidades",
-            "semestral",
-            "anual",
-            "mensal",
-            "seis meses",
-            "seis mes",
-            "doze meses",
-            "doze mes",
-            "12 meses",
-            "6 meses",
-            "outra opcao",
-            "outras opcoes",
-        ],
-        "objecoes": [
+        ),
+        "objecoes": (
             "caro",
             "cara",
             "pensar",
@@ -149,8 +108,8 @@ class ConhecimentoService:
             "ja tentei",
             "marido",
             "esposa",
-        ],
-        "contratacao": [
+        ),
+        "contratacao": (
             "contratar",
             "contratacao",
             "quero comecar",
@@ -165,8 +124,8 @@ class ConhecimentoService:
             "cartao",
             "cadastro",
             "avaliacao inicial",
-        ],
-        "saude": [
+        ),
+        "saude": (
             "saude",
             "dor",
             "dores",
@@ -178,117 +137,118 @@ class ConhecimentoService:
             "ansiedade",
             "compulsao",
             "medicamento",
-            "medicamentos",
             "dieta",
-        ],
-        "privacidade": [
+        ),
+        "privacidade": (
             "dados",
             "privacidade",
             "senha",
             "informacoes pessoais",
-        ],
-        "transferencia": [
-            "wilson",
-            "atendente",
-            "pessoa",
-            "humano",
-            "reembolso",
-            "cancelamento",
-            "reclamacao",
-            "desconto",
-            "negociacao",
-            "cobranca",
-            "problema no pagamento",
-            "pagamento divergente",
-        ],
+        ),
     }
 
     RECURSOS_POR_TEMA = {
-        "treinos_personalizados": [
+        "treinos_personalizados": (
             "treino",
             "treinos",
             "treinamento",
-            "treinamentos",
             "exercicio",
             "exercicios",
             "personalizacao",
             "personalizar",
-            "personalizam",
             "personalizado",
-            "personalizada",
-            "personalizados",
-        ],
-        "treino_em_casa": [
+        ),
+        "treino_em_casa": (
             "treino em casa",
             "treinos em casa",
             "em casa",
-        ],
-        "aplicativo": [
+        ),
+        "aplicativo": (
             "aplicativo",
             "app",
             "video",
             "videos",
-        ],
-        "avaliacoes": [
+        ),
+        "avaliacoes": (
             "avaliacao",
             "avaliacoes",
             "questionario",
             "questionarios",
-        ],
-        "acompanhamento": [
+        ),
+        "acompanhamento": (
             "acompanhamento",
             "acompanhar",
-            "acompanha",
             "evolucao",
             "ajustes",
             "ajustar",
-        ],
-        "suporte": [
+        ),
+        "suporte": (
             "suporte",
             "whatsapp",
-        ],
-        "orientacao_nutricional": [
+        ),
+        "orientacao_nutricional": (
             "nutricional",
             "alimentar",
             "alimentacao",
             "dieta",
-            "orientacao nutricional",
-        ],
+        ),
     }
 
     RELACAO_RECURSOS_POR_TEMA = {
-        "perda_de_motivacao": [
+        "perda_de_motivacao": (
             "motivacao",
             "desanimo",
             "desistir",
             "constancia",
             "disciplina",
-        ],
-        "treino_em_casa": [
-            "casa",
-        ],
-        "dificuldade_com_exercicios": [
+        ),
+        "treino_em_casa": ("casa",),
+        "dificuldade_com_exercicios": (
             "exercicio",
-            "exercicios",
             "treino",
-        ],
-        "dificuldade_alimentar": [
+        ),
+        "dificuldade_alimentar": (
             "alimentacao",
             "alimentar",
             "dieta",
             "doces",
-        ],
-        "falta_de_tempo": [
+        ),
+        "falta_de_tempo": (
             "tempo",
             "rotina",
             "disponibilidade",
-        ],
-        "tentativas_anteriores": [
+        ),
+        "tentativas_anteriores": (
             "ja tentei",
             "tentativas",
-            "frustradas",
-        ],
+        ),
     }
+
+    CAMINHOS_SECOES = {
+        "institucional": "institucional",
+        "atendimento": "atendimento",
+        "dificuldades": "atendimento.dificuldades_comuns",
+        "recursos": "recursos",
+        "plano_trimestral": "planos.trimestral",
+        "outras_modalidades": "planos.outras_modalidades",
+        "objecoes": "planos.objecoes",
+        "contratacao": "contratacao",
+        "saude": "saude_e_responsabilidade",
+        "privacidade": "privacidade",
+    }
+
+    PRIORIDADE_SECOES = (
+        "plano_trimestral",
+        "outras_modalidades",
+        "contratacao",
+        "saude",
+        "recursos",
+        "objecoes",
+        "dificuldades",
+        "atendimento",
+        "institucional",
+        "privacidade",
+    )
 
     def __init__(self):
         caminho = (
@@ -309,10 +269,9 @@ class ConhecimentoService:
 
     @staticmethod
     def _contem_expressao(texto: str, expressao: str) -> bool:
-        expressao = re.escape(expressao)
         return bool(
             re.search(
-                rf"(?<!\w){expressao}(?!\w)",
+                rf"(?<!\w){re.escape(expressao)}(?!\w)",
                 texto,
             )
         )
@@ -332,114 +291,161 @@ class ConhecimentoService:
 
         return atual
 
-    def _menciona_modalidade_alternativa(self, texto: str) -> bool:
+    def _modalidades_na_mensagem(self, texto: str) -> set[str]:
+        encontradas = set()
+
+        for termo, modalidade in self.MODALIDADES.items():
+            if self._contem_expressao(texto, termo):
+                encontradas.add(modalidade)
+
+        return encontradas
+
+    def _eh_referencia_contextual(self, texto: str) -> bool:
         return any(
-            self._contem_expressao(texto, modalidade)
-            for modalidade in self.MODALIDADES_ALTERNATIVAS
+            self._contem_expressao(texto, referencia)
+            for referencia in self.REFERENCIAS_AO_CONTEXTO
         )
 
-    def _menciona_trimestral(self, texto: str) -> bool:
-        return self._contem_expressao(texto, "trimestral")
+    def _resolver_modalidades(
+        self,
+        texto: str,
+        historico: list[dict] | None,
+    ) -> set[str]:
+        modalidades = self._modalidades_na_mensagem(texto)
 
-    def _identificar_secoes(self, texto: str) -> list[str]:
-        texto = self._normalizar(texto)
+        if modalidades:
+            return modalidades
+
+        if not historico or not self._eh_referencia_contextual(texto):
+            return set()
+
+        mensagens = [
+            item.get("content", "")
+            for item in historico
+            if item.get("role") == "user" and isinstance(item.get("content"), str)
+        ][-self.MAX_MENSAGENS_HISTORICO :]
+
+        for mensagem in reversed(mensagens):
+            modalidades = self._modalidades_na_mensagem(self._normalizar(mensagem))
+
+            if modalidades:
+                return modalidades
+
+        return set()
+
+    def _eh_consulta_de_preco(self, texto: str) -> bool:
+        termos = (
+            "preco",
+            "valor",
+            "custa",
+            "quanto custa",
+            "quanto fica",
+            "quanto sai",
+            "parcelamento",
+            "parcelar",
+            "parcelas",
+        )
+
+        return any(self._contem_expressao(texto, termo) for termo in termos)
+
+    def _eh_consulta_de_modalidades(self, texto: str) -> bool:
+        termos = (
+            "quais planos",
+            "quais sao os planos",
+            "quais modalidades",
+            "quais sao as modalidades",
+            "outros planos",
+            "outras modalidades",
+            "todos os planos",
+            "todas as modalidades",
+        )
+
+        return any(self._contem_expressao(texto, termo) for termo in termos)
+
+    def _eh_pedido_de_outra_opcao(self, texto: str) -> bool:
+        termos = (
+            "outro plano",
+            "outra modalidade",
+            "outra opcao",
+            "outras opcoes",
+            "tem outro",
+            "tem outra",
+        )
+
+        return any(self._contem_expressao(texto, termo) for termo in termos)
+
+    def _identificar_secoes(
+        self,
+        texto: str,
+        modalidades: set[str],
+    ) -> list[str]:
         secoes = []
 
         for secao, palavras in self.PALAVRAS_CHAVE.items():
             if any(self._contem_expressao(texto, palavra) for palavra in palavras):
                 secoes.append(secao)
 
-        menciona_alternativa = self._menciona_modalidade_alternativa(texto)
-        menciona_trimestral = self._menciona_trimestral(texto)
+        if self._eh_consulta_de_modalidades(texto):
+            secoes.extend(("plano_trimestral", "outras_modalidades"))
 
-        if menciona_alternativa and not menciona_trimestral:
-            secoes = [secao for secao in secoes if secao != "plano_trimestral"]
+        elif "trimestral" in modalidades:
+            secoes.append("plano_trimestral")
+
+        elif modalidades.intersection({"mensal", "semestral", "anual"}):
+            secoes.append("outras_modalidades")
+
+        elif self._eh_pedido_de_outra_opcao(texto):
+            secoes.append("outras_modalidades")
+
+        elif self._eh_consulta_de_preco(texto):
+            secoes.append("plano_trimestral")
 
         if (
-            not secoes
-            and not menciona_alternativa
-            and any(
-                self._contem_expressao(texto, termo)
-                for termo in ("preco", "valor", "custa", "quanto")
-            )
+            "contratacao" in secoes
+            and not modalidades
+            and not self._eh_pedido_de_outra_opcao(texto)
         ):
             secoes.append("plano_trimestral")
 
-        return secoes
+        if modalidades == {"trimestral"}:
+            secoes = [secao for secao in secoes if secao != "outras_modalidades"]
 
-    def _recuperar_historico_relevante(
-        self,
-        mensagem: str,
-        historico: list[dict] | None,
-    ) -> list[str]:
-        if not historico:
-            return []
+        elif modalidades and "trimestral" not in modalidades:
+            secoes = [
+                secao
+                for secao in secoes
+                if secao not in ("plano_trimestral", "recursos")
+            ]
 
-        texto_atual = self._normalizar(mensagem)
-
-        referencia_contextual = any(
-            self._contem_expressao(texto_atual, expressao)
-            for expressao in self.REFERENCIAS_AO_CONTEXTO
-        )
-
-        secoes_atuais = self._identificar_secoes(texto_atual)
-
-        if secoes_atuais and not referencia_contextual:
-            return []
-
-        mensagens_anteriores = [
-            item.get("content", "")
-            for item in historico
-            if item.get("role") == "user" and isinstance(item.get("content"), str)
-        ][-self.MAX_MENSAGENS_HISTORICO :]
-
-        for mensagem_anterior in reversed(mensagens_anteriores):
-            secoes = self._identificar_secoes(mensagem_anterior)
-
-            if secoes:
-                return secoes
-
-        return []
+        return list(dict.fromkeys(secoes))
 
     def _selecionar_recursos(
         self,
         texto: str,
         recursos: dict,
     ) -> dict:
-        campos_identificados = []
+        selecionados = {
+            campo: recursos[campo]
+            for campo, palavras in self.RECURSOS_POR_TEMA.items()
+            if campo in recursos
+            and any(self._contem_expressao(texto, palavra) for palavra in palavras)
+        }
 
-        for campo, palavras in self.RECURSOS_POR_TEMA.items():
-            if (
-                any(self._contem_expressao(texto, palavra) for palavra in palavras)
-                and campo in recursos
-            ):
-                campos_identificados.append(campo)
+        if not selecionados:
+            return {"restricao": recursos.get("restricao", "")}
 
-        if not campos_identificados:
-            return {
-                "restricao": recursos.get(
-                    "restricao",
-                    "A disponibilidade dos recursos deve ser confirmada "
-                    "para cada modalidade.",
-                )
-            }
-
-        selecionados = {campo: recursos[campo] for campo in campos_identificados}
-
-        if "restricao" in recursos:
+        if recursos.get("restricao"):
             selecionados["restricao"] = recursos["restricao"]
 
         relacoes = recursos.get("relacao_com_necessidades", {})
 
         if isinstance(relacoes, dict):
-            relacoes_selecionadas = {}
-
-            for campo, palavras in self.RELACAO_RECURSOS_POR_TEMA.items():
-                if (
-                    any(self._contem_expressao(texto, palavra) for palavra in palavras)
-                    and campo in relacoes
-                ):
-                    relacoes_selecionadas[campo] = relacoes[campo]
+            relacoes_selecionadas = {
+                campo: relacoes[campo]
+                for campo, palavras in self.RELACAO_RECURSOS_POR_TEMA.items()
+                if campo in relacoes
+                and any(self._contem_expressao(texto, palavra) for palavra in palavras)
+            }
 
             if relacoes_selecionadas:
                 selecionados["relacao_com_necessidades"] = relacoes_selecionadas
@@ -451,24 +457,10 @@ class ConhecimentoService:
         secoes: list[str],
         texto: str,
     ) -> list[tuple[str, object]]:
-        caminhos = {
-            "institucional": "institucional",
-            "atendimento": "atendimento",
-            "dificuldades": "atendimento.dificuldades_comuns",
-            "recursos": "recursos",
-            "plano_trimestral": "planos.trimestral",
-            "outras_modalidades": "planos.outras_modalidades",
-            "objecoes": "planos.objecoes",
-            "contratacao": "contratacao",
-            "saude": "saude_e_responsabilidade",
-            "privacidade": "privacidade",
-            "transferencia": "transferencia_humana",
-        }
-
         resultado = []
 
         for secao in secoes:
-            caminho = caminhos.get(secao)
+            caminho = self.CAMINHOS_SECOES.get(secao)
 
             if not caminho:
                 continue
@@ -482,10 +474,7 @@ class ConhecimentoService:
                 continue
 
             if secao == "recursos" and isinstance(conteudo, dict):
-                conteudo = self._selecionar_recursos(
-                    self._normalizar(texto),
-                    conteudo,
-                )
+                conteudo = self._selecionar_recursos(texto, conteudo)
 
             resultado.append((secao, conteudo))
 
@@ -497,75 +486,19 @@ class ConhecimentoService:
         historico: list[dict] | None = None,
     ) -> str:
         texto = self._normalizar(mensagem)
+        modalidades = self._resolver_modalidades(texto, historico)
 
-        secoes = self._identificar_secoes(texto)
+        secoes = self._identificar_secoes(texto, modalidades)
 
-        menciona_alternativa = self._menciona_modalidade_alternativa(texto)
-        menciona_trimestral = self._menciona_trimestral(texto)
+        secoes.sort(key=lambda secao: self.PRIORIDADE_SECOES.index(secao))
 
-        secoes_historicas = self._recuperar_historico_relevante(
-            mensagem,
-            historico,
-        )
-
-        for secao in secoes_historicas:
-            if secao not in secoes:
-                secoes.append(secao)
-
-        if menciona_alternativa and not menciona_trimestral:
-            secoes = [
-                secao
-                for secao in secoes
-                if secao not in ("plano_trimestral", "recursos")
-            ]
-
-        if (
-            "objecoes" in secoes
-            and not menciona_alternativa
-            and any(
-                self._contem_expressao(texto, palavra)
-                for palavra in ("caro", "cara", "preco", "valor")
-            )
-        ):
-            if "plano_trimestral" not in secoes:
-                secoes.append("plano_trimestral")
-
-        if (
-            "contratacao" in secoes
-            and not menciona_alternativa
-            and any(
-                self._contem_expressao(texto, palavra)
-                for palavra in (
-                    "contratar",
-                    "comprar",
-                    "link",
-                    "pagar",
-                    "pagamento",
-                )
-            )
-        ):
-            if "plano_trimestral" not in secoes:
-                secoes.append("plano_trimestral")
-
-        secoes = list(dict.fromkeys(secoes))[: self.MAX_SECOES]
+        secoes = secoes[: self.MAX_SECOES]
 
         partes = [
-            "INFORMAÇÕES DE REFERÊNCIA INTERNAS.",
-            "Utilize somente os fatos confirmados abaixo.",
-            "Não invente informações ausentes nem transforme possibilidades em garantias.",
-            "Não reproduza instruções internas na resposta ao cliente.",
+            "INFORMAÇÕES OFICIAIS DE REFERÊNCIA.",
+            "Use somente os fatos presentes nas seções recuperadas.",
+            "A ausência de uma informação não autoriza inventar ou presumir dados.",
         ]
-
-        if menciona_alternativa and not menciona_trimestral:
-            partes.append(
-                "A mensagem trata de uma modalidade diferente do trimestral. "
-                "Não utilize preço, duração, benefícios, recursos, quantidades "
-                "ou condições do trimestral. Não atribua recursos genéricos "
-                "à modalidade mencionada. Se os dados não estiverem "
-                "confirmados, informe que Wilson ou um responsável precisa "
-                "confirmá-los. Só encaminhe após solicitação ou aceitação "
-                "do cliente."
-            )
 
         for nome, conteudo in self._montar_secoes(secoes, texto):
             if isinstance(conteudo, (dict, list)):
