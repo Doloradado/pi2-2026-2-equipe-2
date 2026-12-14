@@ -15,7 +15,7 @@ function BaseStatCard({
     titulo = "Sem título",
 }) {
     return (
-        <div className="bg-[#151313] rounded-xl w-70 h-40 flex flex-col items-center justify-center gap-2">
+        <div className="bg-[#151313] rounded-xl w-[230px] h-40 flex flex-col items-center justify-center gap-2">
             <span className="text-6xl font-bold text-[#C4B2B2]">
                 {valor}
             </span>

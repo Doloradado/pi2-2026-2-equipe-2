@@ -125,14 +125,11 @@ function Dashboard() {
   const totalClientes = clientes.length;
 
   return (
-    <div
-      className={`min-h-screen bg-[#252121] ${carregando ? "h-screen overflow-hidden" : "overflow-x-hidden"
-        }`}
-    >
+    <div className="min-h-screen overflow-x-hidden bg-[#252121]">
       <BaseHeader />
 
-      <main className="pt-40">
-        <div className="flex justify-center gap-12">
+      <main className="pt-52 xl:pt-40">
+        <div className="flex flex-wrap justify-center gap-6 xl:gap-12">
           <BaseStatCard
             valor={String(carregando ? 0 : totalNovos).padStart(2, "0")}
             titulo="Novos Atendimentos"
@@ -155,7 +152,7 @@ function Dashboard() {
         </div>
 
         {carregando ? (
-          <section className="mt-12 w-full pl-50 pr-50">
+          <section className="mt-12 w-full px-4 sm:px-6 md:px-8 xl:px-50">
             <div className="mt-6 w-full h-50 flex flex-col items-center justify-center">
               <h1 className="text-left text-white font-semibold text-[30px]">
                 Carregando Atendimentos...
@@ -176,7 +173,7 @@ function Dashboard() {
             </div>
           </section>
         ) : erro && clientes.length === 0 ? (
-          <section className="mt-12 w-full pl-50 pr-50">
+          <section className="mt-12 w-full px-4 sm:px-6 md:px-8 xl:px-50">
             <div className="mt-6 w-full h-50 flex flex-col items-center justify-center">
               <h1 className="text-white font-semibold text-[30px]">
                 Erro ao carregar sessão
@@ -198,7 +195,7 @@ function Dashboard() {
             </div>
           </section>
         ) : (
-          <section className="mt-12 w-full pl-37 pr-37">
+          <section className="mt-12 w-full px-4 sm:px-6 md:px-8 xl:px-37">
             <h1 className="text-left text-white font-semibold text-[24px]">
               Clientes Recentes
             </h1>
@@ -216,7 +213,7 @@ function Dashboard() {
                 </p>
               </div>
             ) : (
-              <div className="mt-6 max-h-[650px] overflow-y-auto flex flex-col gap-4">
+              <div className="mt-6 max-h-[650px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden flex flex-col gap-4">
                 {clientes.map((cliente) => (
                   <BaseClientCard
                     key={cliente.id}
