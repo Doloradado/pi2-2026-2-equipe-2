@@ -28,7 +28,7 @@ function BaseClientCard({
 }) {
 
     return (
-        <div className="relative w-full min-h-[100px] bg-[#151313] rounded-xl flex flex-col gap-4 p-4 flex-shrink-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center lg:gap-x-12 lg:py-0 lg:pl-6 lg:pr-12">
+        <div className="relative w-full min-h-[100px] bg-[#151313] rounded-xl flex flex-col gap-4 p-4 flex-shrink-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center lg:gap-x-21 lg:py-0 lg:pl-6 lg:pr-12">
             <div className="flex min-w-0 w-full flex-col justify-center lg:ml-5 lg:w-70 lg:shrink-0">
 
                 <h2 className="flex min-w-0 items-center text-white font-semibold text-[16px]">

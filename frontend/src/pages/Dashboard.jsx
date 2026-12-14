@@ -128,7 +128,7 @@ function Dashboard() {
     <div className="min-h-screen overflow-x-hidden bg-[#252121]">
       <BaseHeader />
 
-      <main className="pt-52 xl:pt-40">
+      <main className="pt-60 xl:pt-53">
         <div className="flex flex-wrap justify-center gap-6 xl:gap-12">
           <BaseStatCard
             valor={String(carregando ? 0 : totalNovos).padStart(2, "0")}
