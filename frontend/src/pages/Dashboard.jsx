@@ -263,15 +263,14 @@ function Dashboard() {
               <button
                 type="button"
                 onClick={confirmarExclusao}
-                className="bg-[#AD1818] hover:bg-[#D91E1E] transition text-white font-semibold rounded-lg px-6 py-3"
-              >
+                className="bg-[#AD1818] hover:bg-[#D91E1E] transition text-white font-semibold rounded-lg w-32 py-2">
                 Excluir
               </button>
 
               <button
                 type="button"
                 onClick={cancelarExclusao}
-                className="bg-[#353333] hover:text-[#FA2F2F] transition text-[#D91E1E] font-semibold rounded-lg px-6 py-3"
+                className="bg-[#353333] hover:text-[#FA2F2F] transition text-[#D91E1E] font-semibold rounded-lg w-32 py-2"
               >
                 Cancelar
               </button>
