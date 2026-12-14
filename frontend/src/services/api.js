@@ -44,6 +44,23 @@ async function tratarResposta(response, mensagemErro) {
 
   return await response.json();
 }
+export async function fazerLogin(email, senha) {
+  const response = await fetch(`${AUTH_API_URL}/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, senha }),
+  });
+
+  const dados = await response.json();
+
+  if (!response.ok) {
+    throw new Error(dados.mensagem || "E-mail ou senha inválidos.");
+  }
+
+  return dados;
+}
 
 export async function getClientes() {
   const response = await fetch(`${API_URL}/clientes`, {
@@ -134,3 +151,4 @@ export async function assumirAtendimento(sessaoId) {
   return tratarResposta(response, "Erro ao assumir atendimento");
 
 }
+
