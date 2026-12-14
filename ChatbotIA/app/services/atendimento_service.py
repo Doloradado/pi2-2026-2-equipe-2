@@ -39,27 +39,6 @@ def identificar_saudacao(mensagem: str) -> bool:
     return bool(re.fullmatch(padrao, texto))
 
 
-def identificar_pergunta_sobre_planos(mensagem: str) -> bool:
-    texto = normalizar_mensagem(mensagem)
-
-    padroes = [
-        r"\bquais (sao )?os planos\b",
-        r"\bquais planos\b",
-        r"\bque planos\b",
-        r"\btem outros planos\b",
-        r"\bexistem outros planos\b",
-        r"\bquais as modalidades\b",
-        r"\bquais modalidades\b",
-        r"\bquais opcoes de plano\b",
-        r"\bopcoes de planos\b",
-        r"\bme fale sobre os planos\b",
-        r"\bquero conhecer os planos\b",
-        r"\bquero saber sobre os planos\b",
-    ]
-
-    return any(re.search(padrao, texto) for padrao in padroes)
-
-
 @dataclass
 class SessaoLocal:
     historico: list[dict] = field(default_factory=list)
@@ -125,24 +104,7 @@ class AtendimentoService:
         transferencia, motivo = identificar_transferencia_obrigatoria(mensagem)
 
         try:
-            if identificar_pergunta_sobre_planos(mensagem):
-                resposta = {
-                    "resposta": (
-                        "Nosso principal plano é o trimestral, com duração de 3 meses, "
-                        "por R$ 349,90. Ele inclui 3 treinos personalizados e 1 plano "
-                        "alimentar, com possibilidade de parcelamento em até 12 vezes. "
-                        "Para conhecer as outras modalidades, Wilson ou um responsável "
-                        "da nossa equipe poderá orientar você. Vou sinalizar seu "
-                        "atendimento para essa continuidade."
-                    ),
-                    "transferencia_humana": True,
-                    "motivo_transferencia": (
-                        "Solicitação de informações sobre outras modalidades de plano"
-                    ),
-                    "resumo_para_humano": "",
-                }
-
-            elif transferencia:
+            if transferencia:
                 resposta = {
                     "resposta": (
                         "Entendi. Esse assunto precisa de continuidade pela equipe. "
@@ -322,12 +284,11 @@ class AtendimentoService:
             "Utilize somente fatos presentes no histórico. Não invente dados, "
             "não faça suposições e não atribua ao cliente informações ditas "
             "somente pelo BOT. "
-            "Se o cliente perguntou sobre outras modalidades de plano, deixe "
-            "essa solicitação explícita no resumo. "
             "Não repita a conversa integralmente. "
             f"Motivo da transferência: {motivo}. "
             f"Última solicitação identificada do cliente: {ultima_solicitacao}. "
-            f"Resumo anterior da sessão: {resumo_anterior or 'Não existe resumo anterior.'}. "
+            f"Resumo anterior da sessão: "
+            f"{resumo_anterior or 'Não existe resumo anterior.'}. "
             "Retorne o resultado no campo resumo_para_humano."
         )
 

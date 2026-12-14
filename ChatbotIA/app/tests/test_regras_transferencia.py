@@ -5,22 +5,30 @@ from app.services.regras_transferencia import identificar_transferencia_obrigato
 
 class RegrasTransferenciaTests(unittest.TestCase):
     def test_pedido_para_falar_com_wilson(self):
-        resultado, motivo = identificar_transferencia_obrigatoria("Quero falar com o Wilson")
+        resultado, motivo = identificar_transferencia_obrigatoria(
+            "Quero falar com o Wilson"
+        )
         self.assertTrue(resultado)
         self.assertIn("humano", motivo.lower())
 
     def test_pedido_de_desconto(self):
-        resultado, motivo = identificar_transferencia_obrigatoria("Você consegue um desconto?")
+        resultado, motivo = identificar_transferencia_obrigatoria(
+            "Consegue fazer um desconto?"
+        )
         self.assertTrue(resultado)
-        self.assertIn("Negociação", motivo)
+        self.assertEqual(motivo, "Negociação comercial não autorizada")
 
     def test_pergunta_comercial_comum_nao_transfere(self):
-        resultado, motivo = identificar_transferencia_obrigatoria("Quanto custa o plano trimestral?")
+        resultado, motivo = identificar_transferencia_obrigatoria(
+            "Quanto custa o plano trimestral?"
+        )
         self.assertFalse(resultado)
         self.assertEqual(motivo, "")
 
     def test_cancelamento_transfere(self):
-        resultado, _ = identificar_transferencia_obrigatoria("Quero solicitar cancelamento")
+        resultado, _ = identificar_transferencia_obrigatoria(
+            "Quero solicitar cancelamento"
+        )
         self.assertTrue(resultado)
 
     def test_solicitacao_direta_para_wilson(self):
@@ -73,43 +81,38 @@ class RegrasTransferenciaTests(unittest.TestCase):
         self.assertTrue(transferencia)
         self.assertEqual(motivo, "Cancelamento, reembolso ou reclamação")
 
+    def test_pergunta_sobre_plano_mensal_nao_transfere(self):
+        resultado, motivo = identificar_transferencia_obrigatoria("Tem plano mensal?")
+        self.assertFalse(resultado)
+        self.assertEqual(motivo, "")
 
-
-    def test_pergunta_sobre_plano_semestral(self):
+    def test_pergunta_sobre_plano_semestral_nao_transfere(self):
         resultado, motivo = identificar_transferencia_obrigatoria(
             "Tem plano semestral?"
         )
-        self.assertTrue(resultado)
-        self.assertEqual(
-            motivo, "Solicitação de informações sobre outra modalidade de plano"
-        )
+        self.assertFalse(resultado)
+        self.assertEqual(motivo, "")
 
-    def test_pergunta_sobre_plano_anual(self):
+    def test_pergunta_sobre_plano_anual_nao_transfere(self):
         resultado, motivo = identificar_transferencia_obrigatoria(
             "Vocês oferecem plano anual?"
         )
-        self.assertTrue(resultado)
-        self.assertEqual(
-            motivo, "Solicitação de informações sobre outra modalidade de plano"
-        )
+        self.assertFalse(resultado)
+        self.assertEqual(motivo, "")
 
-    def test_pedido_de_plano_de_seis_meses(self):
+    def test_pedido_de_plano_de_seis_meses_nao_transfere(self):
         resultado, motivo = identificar_transferencia_obrigatoria(
             "Quero contratar um plano de 6 meses."
         )
-        self.assertTrue(resultado)
-        self.assertEqual(
-            motivo, "Solicitação de informações sobre outra modalidade de plano"
-        )
+        self.assertFalse(resultado)
+        self.assertEqual(motivo, "")
 
-    def test_recusa_do_trimestral_com_pedido_de_alternativa(self):
+    def test_recusa_do_trimestral_com_pedido_de_alternativa_nao_transfere(self):
         resultado, motivo = identificar_transferencia_obrigatoria(
             "Não quero o trimestral, tem outro?"
         )
-        self.assertTrue(resultado)
-        self.assertEqual(
-            motivo, "Cliente recusou o plano trimestral e solicitou outra opção"
-        )
+        self.assertFalse(resultado)
+        self.assertEqual(motivo, "")
 
     def test_cliente_nao_quer_continuar(self):
         resultado, motivo = identificar_transferencia_obrigatoria(
@@ -117,13 +120,6 @@ class RegrasTransferenciaTests(unittest.TestCase):
         )
         self.assertFalse(resultado)
         self.assertEqual(motivo, "")
-
-    def test_pedido_de_desconto(self):
-        resultado, motivo = identificar_transferencia_obrigatoria(
-            "Consegue fazer um desconto?"
-        )
-        self.assertTrue(resultado)
-        self.assertEqual(motivo, "Negociação comercial não autorizada")
 
 
 if __name__ == "__main__":

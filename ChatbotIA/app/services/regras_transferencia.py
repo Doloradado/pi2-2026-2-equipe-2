@@ -40,23 +40,17 @@ def identificar_solicitacao_humana(texto: str) -> bool:
 
 def identificar_questao_saude(texto: str) -> bool:
     padroes_saude = (
-        # Lesões e machucados
         r"\b(?:lesao|lesoes|lesionado|lesionada|machuquei|"
         r"machucado|machucada|machucar)\b",
-        # Fraturas e outros problemas físicos
         r"\b(?:fratura|fraturado|fraturada|quebrei|rompi|" r"rompimento)\b",
-        # Dores relatadas pelo cliente
         r"\b(?:tenho|estou com|sinto|sentindo|sentir)\b" r".{0,25}\b(?:dor|dores)\b",
         r"\b(?:dor|dores)\b.{0,25}\b" r"(?:no|na|nos|nas|em|durante)\b",
-        # Cirurgias e recuperação
         r"\b(?:cirurgia|pos operatorio|pos operatoria|" r"recuperacao de cirurgia)\b",
-        # Condições de saúde
         r"\b(?:diabetes|diabetico|diabetica|hipertensao|"
         r"pressao alta|pressao baixa|cardiopatia|"
         r"problema cardiaco|problemas cardiacos|"
         r"asma|hernia|artrite|artrose|fibromialgia|"
         r"osteoporose|epilepsia)\b",
-        # Problemas de saúde ou condições físicas específicas
         r"\b(?:problema|condicao|doenca)\b.{0,30}\b"
         r"(?:saude|joelho|coluna|lombar|ombro|quadril|"
         r"tornozelo|punho|cotovelo)\b",
@@ -70,7 +64,7 @@ def identificar_transferencia_obrigatoria(
 ) -> tuple[bool, str]:
     texto = normalizar(mensagem)
 
-    # 1. Solicitação de atendimento humano
+    # 1. Solicitação explícita de atendimento humano
     if identificar_solicitacao_humana(texto):
         return True, "Solicitação de atendimento humano"
 
@@ -114,49 +108,7 @@ def identificar_transferencia_obrigatoria(
     if any(re.search(padrao, texto) for padrao in negociacao_especial):
         return True, "Negociação comercial não autorizada"
 
-    # 5. Recusa do plano trimestral e solicitação de alternativa
-    recusa_trimestral_outra_opcao = (
-        r"\bnao quero\b.{0,40}\btrimestral\b.{0,40}\b(?:tem|existe|outro|outra|alternativa)\b",
-        r"\bnao aceito\b.{0,40}\btrimestral\b.{0,40}\b(?:tem|existe|outro|outra|alternativa)\b",
-        r"\btrimestral\b.{0,40}\b(?:tem outro|existe outro|outra opcao|outro plano|alternativa)\b",
-        r"\b(?:tem outro|existe outro|outra opcao|outro plano|alternativa)\b.{0,40}\btrimestral\b",
-    )
-
-    if any(re.search(padrao, texto) for padrao in recusa_trimestral_outra_opcao):
-        return True, "Cliente recusou o plano trimestral e solicitou outra opção"
-
-    # 6. Solicitações sobre outras modalidades
-    outros_planos = (
-        r"\bsmart\s+mensal\b",
-        r"\bplano\s+smart\b",
-        r"\bsmart\b",
-        r"\bmensalidade(?:s)?\b",
-        r"\bmens(?:al|ais)\b",
-        r"\ban(?:ual|uais)\b",
-        r"\bsemestra(?:l|is)\b",
-        r"\b(?:plano\s+)?(?:de\s+)?(?:6|seis|12|doze)\s+meses\b",
-        r"\boutro\s+plano\b",
-        r"\boutros\s+planos\b",
-        r"\boutra\s+opcao\b",
-        r"\boutra\s+opcoes\b",
-        r"\boutro\s+tipo\s+de\s+plano\b",
-        r"\bplano\s+diferente\b",
-        r"\boutro\s+pacote\b",
-        r"\boutra\s+modalidade\b",
-        r"\bquais\s+(?:sao\s+)?os\s+planos\b",
-        r"\bquais\s+planos\b",
-        r"\bque\s+planos\s+voces\s+(?:tem|oferecem|possuem)\b",
-        r"\btem\s+(?:mais\s+)?outros\s+planos\b",
-        r"\btem\s+outras\s+opcoes\b",
-        r"\bquais\s+sao\s+as\s+opcoes\b",
-        r"\boutros\s+planos\s+disponiveis\b",
-        r"\bquais\s+modalidades\b",
-    )
-
-    if any(re.search(padrao, texto) for padrao in outros_planos):
-        return True, "Solicitação de informações sobre outra modalidade de plano"
-
-    # 7. Problemas de pagamento
+    # 5. Problemas de pagamento
     problema_pagamento = (
         "pagamento falhou",
         "pagamento deu erro",
@@ -172,5 +124,11 @@ def identificar_transferencia_obrigatoria(
 
     if any(termo in texto for termo in problema_pagamento):
         return True, "Problema ou divergência de pagamento"
+
+    # Menções a planos mensal, trimestral, semestral ou anual,
+    # perguntas sobre modalidades e pedidos de outras opções
+    # NÃO provocam transferência obrigatória.
+    # O assistente deve esclarecer o que sabe e oferecer
+    # encaminhamento humano quando precisar confirmar detalhes.
 
     return False, ""

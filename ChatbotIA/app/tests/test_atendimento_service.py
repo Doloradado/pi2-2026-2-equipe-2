@@ -1,12 +1,17 @@
 import unittest
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
+import app.services.atendimento_service as atendimento_module
 from app.services.atendimento_service import AtendimentoService
 
 
 class OllamaFake:
     def __init__(self, resultado=None):
         self.chamadas = 0
+        self.chamadas_resumo = 0
+        self.chamadas_resposta = 0
+
         self.resultado = resultado or {
             "resposta": "O plano trimestral custa R$ 349,90.",
             "transferencia_humana": False,
@@ -16,70 +21,223 @@ class OllamaFake:
 
     def responder(self, historico):
         self.chamadas += 1
+
+        instrucoes = [
+            item.get("content", "")
+            for item in historico
+            if item.get("role") == "system"
+        ]
+
+        if any(
+            "Gere um resumo objetivo da conversa" in instrucao
+            for instrucao in instrucoes
+        ):
+            self.chamadas_resumo += 1
+
+            return {
+                "resposta": "",
+                "transferencia_humana": True,
+                "motivo_transferencia": "",
+                "resumo_para_humano": (
+                    "Cliente solicitou atendimento humano. "
+                    "A equipe precisa dar continuidade."
+                ),
+            }
+
+        self.chamadas_resposta += 1
         return self.resultado
 
 
-class AtendimentoServiceTests(unittest.TestCase):
+class BackendFake:
+    def __init__(self):
+        self.status_atendimento = "BOT"
+        self.mensagens = []
+        self.resumo = ""
+        self.motivo = ""
+        self.transferencias_registradas = 0
+
+    def obter_contexto(self, *args, **kwargs):
+        resposta = Mock()
+        resposta.json.return_value = {
+            "statusAtendimento": self.status_atendimento,
+            "mensagens": self.mensagens,
+            "resumoTags": self.resumo,
+        }
+        resposta.raise_for_status.return_value = None
+        return resposta
+
+    def registrar_transferencia(self, *args, **kwargs):
+        dados = kwargs.get("json", {})
+
+        self.status_atendimento = "AGUARDANDO_HUMANO"
+        self.motivo = dados.get("motivo", "")
+        self.resumo = dados.get("resumo", "")
+        self.transferencias_registradas += 1
+
+        resposta = Mock()
+        resposta.raise_for_status.return_value = None
+        return resposta
+
+
+class BackendMockMixin:
+    def setUp(self):
+        self.backend = BackendFake()
+
+        self.backend_get = patch.object(
+            atendimento_module.requests,
+            "get",
+            side_effect=self.backend.obter_contexto,
+        )
+        self.backend_put = patch.object(
+            atendimento_module.requests,
+            "put",
+            side_effect=self.backend.registrar_transferencia,
+        )
+        self.api_key = patch.object(
+            atendimento_module,
+            "BACKEND_API_KEY",
+            "chave-de-teste",
+        )
+
+        self.backend_get.start()
+        self.backend_put.start()
+        self.api_key.start()
+
+        self.addCleanup(self.backend_get.stop)
+        self.addCleanup(self.backend_put.stop)
+        self.addCleanup(self.api_key.stop)
+
+
+class AtendimentoServiceTests(BackendMockMixin, unittest.TestCase):
+
     def test_mensagem_comercial_chama_ollama(self):
         modelo = OllamaFake()
         servico = AtendimentoService(modelo)
 
-        resultado = servico.processar_mensagem(uuid4(), "Quanto custa o plano trimestral?")
+        resultado = servico.processar_mensagem(
+            uuid4(),
+            "Quanto custa o plano trimestral?",
+        )
 
         self.assertEqual(modelo.chamadas, 1)
+        self.assertEqual(modelo.chamadas_resposta, 1)
+        self.assertEqual(modelo.chamadas_resumo, 0)
+
         self.assertEqual(resultado["status_atendimento"], "BOT")
         self.assertFalse(resultado["transferencia_humana"])
 
-    def test_pedido_humano_bloqueia_ollama_e_sinaliza_sessao(self):
+    def test_pedido_humano_gera_resumo_e_registra_transferencia(self):
         modelo = OllamaFake()
         servico = AtendimentoService(modelo)
         sessao_id = uuid4()
 
-        primeiro = servico.processar_mensagem(sessao_id, "Quero falar com o Wilson")
-        segundo = servico.processar_mensagem(sessao_id, "Ainda estou aguardando")
-
-        self.assertEqual(modelo.chamadas, 0)
-        self.assertTrue(primeiro["transferencia_humana"])
-        self.assertEqual(primeiro["status_atendimento"], "AGUARDANDO_HUMANO")
-        self.assertEqual(segundo["status_atendimento"], "AGUARDANDO_HUMANO")
-
-    def test_ia_pode_sinalizar_transferencia(self):
-        modelo = OllamaFake({
-            "resposta": "A equipe precisa avaliar essa situação.",
-            "transferencia_humana": True,
-            "motivo_transferencia": "Questão de saúde",
-            "resumo_para_humano": "Cliente relatou uma condição que exige avaliação.",
-        })
-        servico = AtendimentoService(modelo)
-
-        resultado = servico.processar_mensagem(uuid4(), "Tenho uma condição de saúde e preciso de orientação.")
+        resultado = servico.processar_mensagem(
+            sessao_id,
+            "Quero falar com o Wilson.",
+        )
 
         self.assertTrue(resultado["transferencia_humana"])
-        self.assertEqual(resultado["status_atendimento"], "AGUARDANDO_HUMANO")
+        self.assertEqual(
+            resultado["status_atendimento"],
+            "AGUARDANDO_HUMANO",
+        )
+
+        self.assertEqual(modelo.chamadas_resposta, 0)
+        self.assertEqual(modelo.chamadas_resumo, 1)
+        self.assertEqual(modelo.chamadas, 1)
+
+        self.assertEqual(self.backend.transferencias_registradas, 1)
+        self.assertEqual(
+            self.backend.status_atendimento,
+            "AGUARDANDO_HUMANO",
+        )
+        self.assertTrue(self.backend.resumo)
+
+    def test_sessao_transferida_nao_chama_novamente_o_ollama(self):
+        modelo = OllamaFake()
+        servico = AtendimentoService(modelo)
+        sessao_id = uuid4()
+
+        primeira = servico.processar_mensagem(
+            sessao_id,
+            "Quero falar com o Wilson.",
+        )
+
+        chamadas_apos_transferencia = modelo.chamadas
+
+        segunda = servico.processar_mensagem(
+            sessao_id,
+            "Ainda estou aguardando.",
+        )
+
+        self.assertTrue(primeira["transferencia_humana"])
+        self.assertTrue(segunda["transferencia_humana"])
+
+        self.assertEqual(
+            segunda["status_atendimento"],
+            "AGUARDANDO_HUMANO",
+        )
+        self.assertEqual(
+            modelo.chamadas,
+            chamadas_apos_transferencia,
+        )
+        self.assertEqual(self.backend.transferencias_registradas, 1)
+
+    def test_ia_pode_sinalizar_transferencia(self):
+        modelo = OllamaFake(
+            {
+                "resposta": "A equipe precisa avaliar essa situação.",
+                "transferencia_humana": True,
+                "motivo_transferencia": "Solicitação de avaliação pela equipe",
+                "resumo_para_humano": "",
+            }
+        )
+        servico = AtendimentoService(modelo)
+
+        resultado = servico.processar_mensagem(
+            uuid4(),
+            "Pode me explicar como funciona o acompanhamento?",
+        )
+
+        self.assertTrue(resultado["transferencia_humana"])
+        self.assertEqual(
+            resultado["status_atendimento"],
+            "AGUARDANDO_HUMANO",
+        )
+
+        self.assertEqual(modelo.chamadas_resposta, 1)
+        self.assertEqual(modelo.chamadas_resumo, 1)
+        self.assertEqual(self.backend.transferencias_registradas, 1)
+
+    def test_contexto_backend_preserva_historico(self):
+        self.backend.mensagens = [
+            {
+                "remetente": "CLIENTE",
+                "conteudo": "Quero conhecer a consultoria.",
+            },
+            {
+                "remetente": "BOT",
+                "conteudo": "Posso explicar como funciona.",
+            },
+        ]
+
+        modelo = OllamaFake()
+        servico = AtendimentoService(modelo)
+
+        servico.processar_mensagem(
+            uuid4(),
+            "Quanto custa?",
+        )
+
+        self.assertEqual(modelo.chamadas_resposta, 1)
 
 
-from uuid import uuid4
+class AtendimentoTransferenciasAdicionaisTests(
+    BackendMockMixin,
+    unittest.TestCase,
+):
 
-from app.services.atendimento_service import AtendimentoService
-
-
-class OllamaContador:
-    def __init__(self):
-        self.chamadas = 0
-
-    def responder(self, historico):
-        self.chamadas += 1
-        return {
-            "resposta": "Resposta de teste.",
-            "transferencia_humana": False,
-            "motivo_transferencia": "",
-            "resumo_para_humano": "",
-        }
-
-
-class AtendimentoTransferenciasAdicionaisTests(unittest.TestCase):
-
-    def test_situacoes_obrigatorias_bloqueiam_ollama(self):
+    def test_situacoes_obrigatorias_transferem_sem_resposta_gerada(self):
         mensagens = [
             "Quero falar com o Wilson.",
             "Quero cancelar minha consultoria.",
@@ -90,79 +248,51 @@ class AtendimentoTransferenciasAdicionaisTests(unittest.TestCase):
 
         for mensagem in mensagens:
             with self.subTest(mensagem=mensagem):
-                modelo = OllamaContador()
+                self.backend.status_atendimento = "BOT"
+                self.backend.mensagens = []
+                self.backend.resumo = ""
+                self.backend.transferencias_registradas = 0
+
+                modelo = OllamaFake()
                 atendimento = AtendimentoService(modelo)
                 session_id = uuid4()
 
-                resultado = atendimento.processar_mensagem(session_id, mensagem)
+                resultado = atendimento.processar_mensagem(
+                    session_id,
+                    mensagem,
+                )
 
                 self.assertTrue(resultado["transferencia_humana"])
-                self.assertEqual(resultado["status_atendimento"], "AGUARDANDO_HUMANO")
-                self.assertEqual(modelo.chamadas, 0)
+                self.assertEqual(
+                    resultado["status_atendimento"],
+                    "AGUARDANDO_HUMANO",
+                )
+
+                self.assertEqual(modelo.chamadas_resposta, 0)
+                self.assertEqual(modelo.chamadas_resumo, 1)
+
+                self.assertEqual(
+                    self.backend.transferencias_registradas,
+                    1,
+                )
 
                 segunda_resposta = atendimento.processar_mensagem(
-                    session_id, "Gostaria de continuar a conversa."
+                    session_id,
+                    "Gostaria de continuar a conversa.",
                 )
 
                 self.assertTrue(segunda_resposta["transferencia_humana"])
                 self.assertEqual(
-                    segunda_resposta["status_atendimento"], "AGUARDANDO_HUMANO"
+                    segunda_resposta["status_atendimento"],
+                    "AGUARDANDO_HUMANO",
                 )
-                self.assertEqual(modelo.chamadas, 0)
+
+                self.assertEqual(modelo.chamadas, 1)
+                self.assertEqual(
+                    self.backend.transferencias_registradas,
+                    1,
+                )
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-from uuid import uuid4
-
-from app.services.atendimento_service import AtendimentoService
-
-
-class OllamaContador:
-    def __init__(self):
-        self.chamadas = 0
-
-    def responder(self, historico):
-        self.chamadas += 1
-        return {
-            "resposta": "Resposta de teste.",
-            "transferencia_humana": False,
-            "motivo_transferencia": "",
-            "resumo_para_humano": "",
-        }
-
-
-class AtendimentoTransferenciasAdicionaisTests(unittest.TestCase):
-
-    def test_situacoes_obrigatorias_bloqueiam_ollama(self):
-        mensagens = [
-            "Quero falar com o Wilson.",
-            "Quero cancelar minha consultoria.",
-            "Quero solicitar reembolso.",
-            "Meu pagamento foi recusado.",
-            "Quero reclamar do atendimento.",
-        ]
-
-        for mensagem in mensagens:
-            with self.subTest(mensagem=mensagem):
-                modelo = OllamaContador()
-                atendimento = AtendimentoService(modelo)
-                session_id = uuid4()
-
-                resultado = atendimento.processar_mensagem(session_id, mensagem)
-
-                self.assertTrue(resultado["transferencia_humana"])
-                self.assertEqual(resultado["status_atendimento"], "AGUARDANDO_HUMANO")
-                self.assertEqual(modelo.chamadas, 0)
-
-                segunda_resposta = atendimento.processar_mensagem(
-                    session_id, "Gostaria de continuar a conversa."
-                )
-
-                self.assertTrue(segunda_resposta["transferencia_humana"])
-                self.assertEqual(
-                    segunda_resposta["status_atendimento"], "AGUARDANDO_HUMANO"
-                )
-                self.assertEqual(modelo.chamadas, 0)
