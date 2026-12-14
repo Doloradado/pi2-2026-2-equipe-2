@@ -65,17 +65,17 @@ function BaseHeader({
     }, [])
     return (
         <header
-            className={`fixed top-0 left-0 z-50 flex w-full flex-col gap-3 bg-[#780606] p-4 transition-transform duration-300 md:h-25 md:flex-row md:items-center md:justify-between md:pl-12 md:pr-6 ${headerVisivel ? "translate-y-0" : "-translate-y-full"
+            className={`fixed top-0 left-0 z-50 flex w-full flex-col gap-3 bg-[#780606] p-4 transition-transform duration-300 xl:h-[117px] xl:flex-row xl:items-center xl:justify-between xl:gap-0 xl:py-0 xl:pl-[45px] xl:pr-[18px] ${headerVisivel ? "translate-y-0" : "-translate-y-full"
                 }`}
         >
-            <div className="flex w-full items-center gap-3 md:w-auto md:gap-4">
+            <div className="flex w-full min-w-0 items-center gap-3 xl:w-auto xl:gap-[51px]">
                 <img
                     src="/imagens/logo2.svg"
                     alt="Logo"
-                    className="w-24"
+                    className="w-24 shrink-0 xl:w-[116px]"
                 />
 
-                <div className="flex flex-col justify-center">
+                <div className="min-w-0 flex flex-col justify-center">
                     <h1 className="font-instrument text-[18px] font-bold leading-[100%] text-white md:text-[24px]">
                         Olá, {nome}!
                     </h1>
@@ -85,8 +85,7 @@ function BaseHeader({
                     </p>
                 </div>
             </div>
-
-            <div ref={menuRef} className="relative self-center md:self-auto">
+            <div ref={menuRef} className="relative self-center xl:self-auto">
                 <button
                     type="button"
                     onClick={() => setMenuAberto(!menuAberto)}
