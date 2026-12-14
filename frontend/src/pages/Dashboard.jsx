@@ -14,6 +14,7 @@ function Dashboard() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [clienteParaExcluir, setClienteParaExcluir] = useState(null);
+  const [tentativaCarregamento, setTentativaCarregamento] = useState(0);
 
   useEffect(() => {
     let ativo = true;
@@ -46,7 +47,7 @@ function Dashboard() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [tentativaCarregamento]);
 
   function abrirConfirmacao(cliente) {
     setClienteParaExcluir(cliente);
@@ -125,10 +126,9 @@ function Dashboard() {
 
   return (
     <div
-    className={`min-h-screen bg-[#252121] ${
-        carregando ? "h-screen overflow-hidden" : "overflow-x-hidden"
-    }`}
->"
+      className={`min-h-screen bg-[#252121] ${carregando ? "h-screen overflow-hidden" : "overflow-x-hidden"
+        }`}
+    >
       <BaseHeader />
 
       <main className="pt-40">
@@ -174,17 +174,27 @@ function Dashboard() {
     "
               />
             </div>
-            </section>
+          </section>
         ) : erro && clientes.length === 0 ? (
           <section className="mt-12 w-full pl-50 pr-50">
             <div className="mt-6 w-full h-50 flex flex-col items-center justify-center">
-              <h1 className="text-left text-white font-semibold text-[30px]">
-                Nenhum atendimento encontrado
+              <h1 className="text-white font-semibold text-[30px]">
+                Erro ao carregar sessão
               </h1>
 
-              <p className="text-white mt-4 mb-33 text-center">
-              Quando novos atendimentos forem recebidos pelo assistente virtual, eles aparecerão aqui.
+              <p className="text-white mt-4 text-center">
+                Verifique sua conexão com a internet e tente novamente.
               </p>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setTentativaCarregamento((tentativa) => tentativa + 1)
+                }
+                className="mt-6 bg-[#AD1818] hover:bg-[#D91E1E] transition text-white font-semibold rounded-lg px-6 py-3 text-[20px]"
+              >
+                Recarregar
+              </button>
             </div>
           </section>
         ) : (
