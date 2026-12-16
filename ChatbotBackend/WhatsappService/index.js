@@ -6,8 +6,10 @@ import makeWASocket, {
 import qrcode from "qrcode-terminal";
 import { Boom } from "@hapi/boom";
 import pino from "pino";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 const logger = pino({ level: "silent" });
 
@@ -18,7 +20,102 @@ const BACKEND_API_URL = process.env.BACKEND_API_URL || "http://api:8080";
 
 const BACKEND_API_KEY = process.env.BACKEND_API_KEY || "";
 
+const DIRETORIO_AUTENTICACAO = "auth_info_baileys";
+const ARQUIVO_SESSAO_ATIVA = path.join(
+  DIRETORIO_AUTENTICACAO,
+  ".active_auth_session",
+);
+
+let diretorioAutenticacaoAtivo = DIRETORIO_AUTENTICACAO;
+
 let socketWhatsApp = null;
+let reinicioConexaoEmAndamento = false;
+
+// Estado temporário da conexão, consultado pelo Backend para disponibilizar
+// o QR Code e informar ao frontend se o WhatsApp já está conectado.
+let estadoConexaoWhatsApp = "INICIANDO";
+let qrCodeAtual = null;
+let conexaoAtualizadaEm = new Date().toISOString();
+
+function atualizarEstadoConexao(estado, qrCode = null) {
+  estadoConexaoWhatsApp = estado;
+  qrCodeAtual = estado === "AGUARDANDO_QR" ? qrCode : null;
+  conexaoAtualizadaEm = new Date().toISOString();
+}
+
+function obterMensagemEstadoConexao() {
+  const mensagens = {
+    INICIANDO: "Serviço iniciado; aguardando o estado do WhatsApp.",
+    CONECTANDO: "Conectando ao WhatsApp.",
+    AGUARDANDO_QR: "QR Code disponível para leitura.",
+    CONECTADO: "WhatsApp conectado com sucesso.",
+    RECONECTANDO: "Conexão com o WhatsApp perdida. Tentando reconectar.",
+    DESCONECTADO:
+      "WhatsApp desconectado. É necessário realizar uma nova autenticação.",
+    ERRO: "Não foi possível iniciar a conexão com o WhatsApp.",
+  };
+
+  return mensagens[estadoConexaoWhatsApp] || "Estado de conexão desconhecido.";
+}
+
+// Recupera o diretório de autenticação utilizado anteriormente.
+// Isso permite que uma nova autenticação continue válida após reiniciar
+// o container ou o processo Node.js.
+async function carregarDiretorioAutenticacao() {
+  try {
+    const nomeDiretorio = (await readFile(ARQUIVO_SESSAO_ATIVA, "utf8")).trim();
+
+    // Aceita somente nomes de diretórios gerados internamente.
+    if (!/^sessao_[a-zA-Z0-9_-]+$/.test(nomeDiretorio)) {
+      throw new Error("Identificador de sessão de autenticação inválido.");
+    }
+
+    diretorioAutenticacaoAtivo = path.join(
+      DIRETORIO_AUTENTICACAO,
+      nomeDiretorio,
+    );
+
+    console.log(
+      "Diretório de autenticação recuperado:",
+      diretorioAutenticacaoAtivo,
+    );
+  } catch (erro) {
+    if (erro.code !== "ENOENT") {
+      throw erro;
+    }
+
+    // Compatibilidade com a autenticação antiga, que utilizava
+    // diretamente a pasta auth_info_baileys.
+    diretorioAutenticacaoAtivo = DIRETORIO_AUTENTICACAO;
+
+    console.log(
+      "Utilizando diretório de autenticação existente:",
+      diretorioAutenticacaoAtivo,
+    );
+  }
+}
+
+// Cria um novo diretório de autenticação sem remover ou renomear
+// auth_info_baileys, que pode ser um volume montado pelo Docker.
+async function prepararNovaAutenticacao() {
+  const nomeDiretorio = `sessao_${Date.now()}_${randomUUID()}`;
+
+  const novoDiretorio = path.join(DIRETORIO_AUTENTICACAO, nomeDiretorio);
+
+  await mkdir(novoDiretorio, {
+    recursive: true,
+  });
+
+  // Persiste a identificação da nova sessão para os próximos reinícios.
+  await writeFile(ARQUIVO_SESSAO_ATIVA, nomeDiretorio, "utf8");
+
+  diretorioAutenticacaoAtivo = novoDiretorio;
+
+  console.log(
+    "Novo diretório de autenticação preparado:",
+    diretorioAutenticacaoAtivo,
+  );
+}
 
 const filas = new Map();
 
@@ -33,6 +130,8 @@ function responder(res, status, mensagem) {
 function responderJson(res, status, dados) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    Pragma: "no-cache",
   });
 
   res.end(JSON.stringify(dados));
@@ -203,6 +302,104 @@ async function registrarMensagemNoBackend({
 }
 
 const servidor = createServer(async (req, res) => {
+  // Solicita uma nova autenticação do WhatsApp.
+  // Esta rota só pode ser acessada pelo Backend.
+  if (req.method === "POST" && req.url === "/conexao/reiniciar") {
+    if (!validarChaveBackend(req)) {
+      return responder(res, 401, "Chave de acesso inválida.");
+    }
+
+    if (reinicioConexaoEmAndamento) {
+      return responderJson(res, 409, {
+        mensagem: "Já existe uma reinicialização em andamento.",
+        status: estadoConexaoWhatsApp,
+      });
+    }
+
+    if (estadoConexaoWhatsApp === "AGUARDANDO_QR") {
+      return responderJson(res, 200, {
+        mensagem: "Já existe um QR Code aguardando leitura.",
+        status: estadoConexaoWhatsApp,
+        conectado: false,
+        qrCode: qrCodeAtual,
+      });
+    }
+
+    if (
+      estadoConexaoWhatsApp !== "DESCONECTADO" &&
+      estadoConexaoWhatsApp !== "ERRO"
+    ) {
+      return responderJson(res, 409, {
+        mensagem:
+          "A conexão não está em um estado que permita reinicialização.",
+        status: estadoConexaoWhatsApp,
+      });
+    }
+
+    reinicioConexaoEmAndamento = true;
+
+    try {
+      console.log("Solicitada nova autenticação do WhatsApp.");
+
+      // Encerra o socket anterior, se ainda existir.
+      // O evento de encerramento não poderá iniciar outra reconexão
+      // enquanto a reinicialização estiver em andamento.
+      const socketAnterior = socketWhatsApp;
+      socketWhatsApp = null;
+
+      if (socketAnterior) {
+        try {
+          socketAnterior.end(
+            new Error("Conexão encerrada para iniciar nova autenticação."),
+          );
+        } catch (erro) {
+          console.error("Erro ao encerrar socket anterior:", erro.message);
+        }
+      }
+
+      // Não apaga nem renomeia auth_info_baileys.
+      // Cria uma nova pasta interna para evitar EBUSY em volumes Docker.
+      await prepararNovaAutenticacao();
+
+      atualizarEstadoConexao("CONECTANDO");
+
+      await iniciarWhatsApp();
+
+      console.log("Nova tentativa de conexão iniciada.");
+
+      return responderJson(res, 202, {
+        mensagem:
+          "Nova tentativa de conexão iniciada. Aguarde a geração do QR Code.",
+        status: estadoConexaoWhatsApp,
+        conectado: false,
+      });
+    } catch (erro) {
+      atualizarEstadoConexao("ERRO");
+
+      console.error("Erro ao reiniciar conexão do WhatsApp:", erro.message);
+
+      return responder(res, 500, "Não foi possível reiniciar a conexão.");
+    } finally {
+      reinicioConexaoEmAndamento = false;
+    }
+  }
+
+  // Disponibiliza o QR Code e o estado da conexão somente para o Backend.
+  // O frontend deverá consultar o endpoint autenticado do Backend, nunca esta rota diretamente.
+  if (req.method === "GET" && req.url === "/conexao/status") {
+    if (!validarChaveBackend(req)) {
+      return responder(res, 401, "Chave de acesso inválida.");
+    }
+
+    return responderJson(res, 200, {
+      status: estadoConexaoWhatsApp,
+      conectado: estadoConexaoWhatsApp === "CONECTADO",
+      qrCode: estadoConexaoWhatsApp === "AGUARDANDO_QR" ? qrCodeAtual : null,
+      atualizadoEm: conexaoAtualizadaEm,
+      mensagem: obterMensagemEstadoConexao(),
+    });
+  }
+
   if (req.method === "POST" && req.url === "/atendimentos/enviar-mensagem") {
     try {
       if (!validarChaveBackend(req)) {
@@ -622,9 +819,13 @@ function enfileirarMensagem(socket, mensagem) {
 }
 
 async function iniciarWhatsApp() {
-  // Mantém somente os dados de autenticação do WhatsApp.
-  // Sessões e estados de atendimento ficam no PostgreSQL.
-  const { state, saveCreds } = await useMultiFileAuthState("auth_info_baileys");
+  atualizarEstadoConexao("CONECTANDO");
+
+  // Utiliza o diretório de autenticação ativo, que pode ser o antigo
+  // ou um novo diretório criado durante uma solicitação de reinicialização.
+  const { state, saveCreds } = await useMultiFileAuthState(
+    diretorioAutenticacaoAtivo,
+  );
 
   const socket = makeWASocket({
     auth: state,
@@ -640,12 +841,20 @@ async function iniciarWhatsApp() {
   socket.ev.on("connection.update", (update) => {
     const { connection, lastDisconnect, qr } = update;
 
+    // Ignora eventos de sockets antigos que já foram substituídos.
+    if (socketWhatsApp !== socket) {
+      return;
+    }
+
     if (qr) {
+      atualizarEstadoConexao("AGUARDANDO_QR", qr);
+
       console.log("\nEscaneie o QR Code com seu WhatsApp:\n");
       qrcode.generate(qr, { small: true });
     }
 
     if (connection === "open") {
+      atualizarEstadoConexao("CONECTADO");
       console.log("WhatsApp conectado com sucesso.");
     }
 
@@ -656,15 +865,34 @@ async function iniciarWhatsApp() {
 
       console.log("WhatsApp desconectado. Código:", statusCode);
 
+      // Durante uma reinicialização solicitada pelo Backend,
+      // não inicia uma reconexão automática com a autenticação antiga.
+      if (reinicioConexaoEmAndamento) {
+        console.log(
+          "Socket anterior encerrado durante a preparação da nova autenticação.",
+        );
+
+        return;
+      }
+
       if (statusCode !== DisconnectReason.loggedOut) {
+        atualizarEstadoConexao("RECONECTANDO");
         console.log("Tentando reconectar...");
 
         iniciarWhatsApp().catch((erro) => {
+          atualizarEstadoConexao("ERRO");
           console.error("Erro ao reconectar WhatsApp:", erro.message);
         });
       } else {
+        atualizarEstadoConexao("DESCONECTADO");
         console.log("Sessão encerrada. Será necessário autenticar novamente.");
       }
+    } else if (
+      connection === "connecting" &&
+      !qr &&
+      estadoConexaoWhatsApp !== "AGUARDANDO_QR"
+    ) {
+      atualizarEstadoConexao("CONECTANDO");
     }
   });
 
@@ -690,9 +918,15 @@ async function main() {
 
   console.log("Iniciando serviço WhatsApp...");
 
+  await mkdir(DIRETORIO_AUTENTICACAO, {
+    recursive: true,
+  });
+
+  await carregarDiretorioAutenticacao();
+
   servidor.listen(3001, "0.0.0.0", () => {
     console.log(
-      "API de envio de mensagens, códigos e retomada disponível na porta 3001.",
+      "API de conexão, envio de mensagens, códigos e retomada disponível na porta 3001.",
     );
   });
 
@@ -700,5 +934,6 @@ async function main() {
 }
 
 main().catch((erro) => {
+  atualizarEstadoConexao("ERRO");
   console.error("Erro ao iniciar serviço:", erro.message);
 });

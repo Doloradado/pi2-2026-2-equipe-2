@@ -1,8 +1,11 @@
 
 using System;
 using System.Linq;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -21,13 +24,16 @@ namespace ChatbotBackend.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly IHttpClientFactory _httpClientFactory;
 
         public WhatsAppController(
             AppDbContext context,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IHttpClientFactory httpClientFactory)
         {
             _context = context;
             _configuration = configuration;
+            _httpClientFactory = httpClientFactory;
         }
 
         private bool ValidarChaveServico()
@@ -55,6 +61,389 @@ namespace ChatbotBackend.Controllers
         {
             return new string(telefone.Where(char.IsDigit).ToArray());
         }
+
+        // ================================================================
+        // CONEXÃO WHATSAPP / QR CODE
+        // ================================================================
+
+        /// <summary>
+        /// Consulta o estado da conexão WhatsApp e obtém o QR Code
+        /// disponibilizado internamente pelo serviço Baileys.
+        /// Acesso exclusivo para administradores e atendentes.
+        /// </summary>
+        [HttpGet("conexao/status")]
+        [Authorize(Roles = "ADMIN,ATENDENTE")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status502BadGateway)]
+        [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+        [ProducesResponseType(StatusCodes.Status504GatewayTimeout)]
+        public async Task<IActionResult> ConsultarStatusConexaoWhatsApp()
+        {
+            Response.Headers["Cache-Control"] =
+                "no-store, no-cache, must-revalidate";
+
+            Response.Headers["Pragma"] = "no-cache";
+
+            var chaveApi = _configuration["ChatbotIA:ApiKey"];
+
+            if (string.IsNullOrWhiteSpace(chaveApi))
+            {
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        mensagem =
+                            "A chave de comunicação com o serviço WhatsApp não está configurada."
+                    }
+                );
+            }
+
+            try
+            {
+                var clienteHttp =
+                    _httpClientFactory.CreateClient("WhatsApp");
+
+                using var requisicao = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    "conexao/status"
+                );
+
+                requisicao.Headers.Add(
+                    "X-ChatbotIA-Key",
+                    chaveApi
+                );
+
+                using var timeout =
+                    new CancellationTokenSource(TimeSpan.FromSeconds(8));
+
+                using var tokenVinculado =
+                    CancellationTokenSource.CreateLinkedTokenSource(
+                        HttpContext.RequestAborted,
+                        timeout.Token
+                    );
+
+                using var resposta = await clienteHttp.SendAsync(
+                    requisicao,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    tokenVinculado.Token
+                );
+
+                if (!resposta.IsSuccessStatusCode)
+                {
+                    Console.WriteLine(
+                        $"Erro ao consultar conexão WhatsApp. HTTP {(int)resposta.StatusCode}."
+                    );
+
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new
+                        {
+                            mensagem =
+                                "O serviço WhatsApp retornou um erro ao consultar o estado da conexão.",
+                            statusServico = (int)resposta.StatusCode
+                        }
+                    );
+                }
+
+                var conteudo = await resposta.Content.ReadAsStringAsync(
+                    tokenVinculado.Token
+                );
+
+                if (string.IsNullOrWhiteSpace(conteudo))
+                {
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new
+                        {
+                            mensagem =
+                                "O serviço WhatsApp retornou uma resposta vazia."
+                        }
+                    );
+                }
+
+                using var documento = JsonDocument.Parse(conteudo);
+
+                var dados = documento.RootElement;
+
+                // Valida o formato recebido do serviço Baileys.
+                if (
+                    dados.ValueKind != JsonValueKind.Object ||
+                    !dados.TryGetProperty("status", out var status) ||
+                    status.ValueKind != JsonValueKind.String ||
+                    !dados.TryGetProperty("conectado", out var conectado) ||
+                    (
+                        conectado.ValueKind != JsonValueKind.True &&
+                        conectado.ValueKind != JsonValueKind.False
+                    ) ||
+                    !dados.TryGetProperty("qrCode", out var qrCode) ||
+                    (
+                        qrCode.ValueKind != JsonValueKind.String &&
+                        qrCode.ValueKind != JsonValueKind.Null
+                    )
+                )
+                {
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new
+                        {
+                            mensagem =
+                                "O serviço WhatsApp retornou dados de conexão em formato inválido."
+                        }
+                    );
+                }
+
+                return Ok(dados.Clone());
+            }
+            catch (OperationCanceledException)
+                when (!HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                return StatusCode(
+                    StatusCodes.Status504GatewayTimeout,
+                    new
+                    {
+                        mensagem =
+                            "Tempo limite excedido ao consultar a conexão WhatsApp."
+                    }
+                );
+            }
+            catch (HttpRequestException ex)
+            {
+                Console.WriteLine(
+                    $"Falha de comunicação com WhatsAppService: {ex.Message}"
+                );
+
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        mensagem =
+                            "Não foi possível conectar ao serviço WhatsApp."
+                    }
+                );
+            }
+            catch (JsonException ex)
+            {
+                Console.WriteLine(
+                    $"Resposta JSON inválida do WhatsAppService: {ex.Message}"
+                );
+
+                return StatusCode(
+                    StatusCodes.Status502BadGateway,
+                    new
+                    {
+                        mensagem =
+                            "Não foi possível interpretar o estado da conexão WhatsApp."
+                    }
+                );
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(
+                    $"Configuração inválida do HttpClient WhatsApp: {ex.Message}"
+                );
+
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        mensagem =
+                            "A comunicação com o serviço WhatsApp não está configurada corretamente."
+                    }
+                );
+            }
+        }
+
+        /// <summary>
+        /// Solicita uma nova autenticação do WhatsApp quando a conexão
+        /// estiver desconectada ou em estado de erro.
+        /// Acesso exclusivo para administradores e atendentes.
+        /// </summary>
+        [HttpPost("conexao/reiniciar")]
+        [Authorize(Roles = "ADMIN,ATENDENTE")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status202Accepted)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status502BadGateway)]
+        [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+        [ProducesResponseType(StatusCodes.Status504GatewayTimeout)]
+        public async Task<IActionResult> ReiniciarConexaoWhatsApp()
+        {
+            Response.Headers["Cache-Control"] =
+                "no-store, no-cache, must-revalidate";
+
+            Response.Headers["Pragma"] = "no-cache";
+
+            var chaveApi = _configuration["ChatbotIA:ApiKey"];
+
+            if (string.IsNullOrWhiteSpace(chaveApi))
+            {
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        mensagem =
+                            "A chave de comunicação com o serviço WhatsApp não está configurada."
+                    }
+                );
+            }
+
+            try
+            {
+                var clienteHttp =
+                    _httpClientFactory.CreateClient("WhatsApp");
+
+                using var requisicao = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "conexao/reiniciar"
+                );
+
+                requisicao.Headers.Add(
+                    "X-ChatbotIA-Key",
+                    chaveApi
+                );
+
+                using var timeout =
+                    new CancellationTokenSource(TimeSpan.FromSeconds(8));
+
+                using var tokenVinculado =
+                    CancellationTokenSource.CreateLinkedTokenSource(
+                        HttpContext.RequestAborted,
+                        timeout.Token
+                    );
+
+                using var resposta = await clienteHttp.SendAsync(
+                    requisicao,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    tokenVinculado.Token
+                );
+
+                var conteudo = await resposta.Content.ReadAsStringAsync(
+                    tokenVinculado.Token
+                );
+
+                if (string.IsNullOrWhiteSpace(conteudo))
+                {
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new
+                        {
+                            mensagem =
+                                "O serviço WhatsApp retornou uma resposta vazia ao solicitar a reinicialização."
+                        }
+                    );
+                }
+
+                using var documento = JsonDocument.Parse(conteudo);
+
+                var dados = documento.RootElement;
+
+                if (dados.ValueKind != JsonValueKind.Object)
+                {
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new
+                        {
+                            mensagem =
+                                "O serviço WhatsApp retornou dados inválidos ao solicitar a reinicialização."
+                        }
+                    );
+                }
+
+                // O serviço pode responder 200 quando já existe um QR Code,
+                // 202 quando iniciou uma nova tentativa ou 409 quando não
+                // permite reiniciar no estado atual.
+                if (resposta.StatusCode == System.Net.HttpStatusCode.Conflict)
+                {
+                    return Conflict(dados.Clone());
+                }
+
+                if (!resposta.IsSuccessStatusCode)
+                {
+                    Console.WriteLine(
+                        $"Erro ao reiniciar conexão WhatsApp. HTTP {(int)resposta.StatusCode}."
+                    );
+
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new
+                        {
+                            mensagem =
+                                "O serviço WhatsApp não conseguiu reiniciar a conexão.",
+                            statusServico = (int)resposta.StatusCode,
+                            respostaServico = dados.Clone()
+                        }
+                    );
+                }
+
+                return StatusCode(
+                    (int)resposta.StatusCode,
+                    dados.Clone()
+                );
+            }
+            catch (OperationCanceledException)
+                when (!HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                return StatusCode(
+                    StatusCodes.Status504GatewayTimeout,
+                    new
+                    {
+                        mensagem =
+                            "Tempo limite excedido ao solicitar a reinicialização do WhatsApp."
+                    }
+                );
+            }
+            catch (HttpRequestException ex)
+            {
+                Console.WriteLine(
+                    $"Falha de comunicação ao reiniciar WhatsAppService: {ex.Message}"
+                );
+
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        mensagem =
+                            "Não foi possível comunicar com o serviço WhatsApp."
+                    }
+                );
+            }
+            catch (JsonException ex)
+            {
+                Console.WriteLine(
+                    $"Resposta JSON inválida ao reiniciar WhatsAppService: {ex.Message}"
+                );
+
+                return StatusCode(
+                    StatusCodes.Status502BadGateway,
+                    new
+                    {
+                        mensagem =
+                            "Não foi possível interpretar a resposta da reinicialização do WhatsApp."
+                    }
+                );
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(
+                    $"Configuração inválida do HttpClient WhatsApp: {ex.Message}"
+                );
+
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        mensagem =
+                            "A comunicação com o serviço WhatsApp não está configurada corretamente."
+                    }
+                );
+            }
+        }
+
+        // ================================================================
+        // SESSÕES
+        // ================================================================
 
         /// <summary>
         /// Localiza ou cria o cliente e sua sessão ativa pelo telefone.
