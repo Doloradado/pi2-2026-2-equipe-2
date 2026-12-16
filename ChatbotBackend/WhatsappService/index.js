@@ -109,7 +109,7 @@ async function requisicaoBackend(caminho, opcoes = {}) {
   return dados;
 }
 
-// O PostgreSQL localiza ou cria a sessão pelo telefone.
+// Localiza ou cria a sessão pelo telefone no PostgreSQL.
 async function obterSessao(telefone) {
   const telefoneNormalizado = normalizarTelefone(telefone);
 
@@ -149,6 +149,7 @@ async function consultarContatoSessao(sessionId) {
   );
 }
 
+// Registra mensagens e identifica duplicidades.
 async function registrarMensagemNoBackend({
   sessionId,
   idMensagemWhatsapp,
@@ -157,7 +158,7 @@ async function registrarMensagemNoBackend({
   tipoMidia = "TEXTO",
 }) {
   try {
-    await requisicaoBackend("/api/WhatsApp/mensagem", {
+    const dados = await requisicaoBackend("/api/WhatsApp/mensagem", {
       method: "POST",
       body: JSON.stringify({
         sessionId,
@@ -168,17 +169,36 @@ async function registrarMensagemNoBackend({
       }),
     });
 
+    if (dados.duplicada) {
+      console.log(
+        `Mensagem duplicada ignorada: ${remetente} - ${
+          idMensagemWhatsapp || "sem ID"
+        }`,
+      );
+
+      return {
+        sucesso: true,
+        duplicada: true,
+      };
+    }
+
     console.log(
       `Mensagem registrada no histórico: ${remetente} - ${
         idMensagemWhatsapp || "sem ID"
       }`,
     );
 
-    return true;
+    return {
+      sucesso: true,
+      duplicada: false,
+    };
   } catch (erro) {
     console.error(`Falha ao registrar mensagem (${remetente}):`, erro.message);
 
-    return false;
+    return {
+      sucesso: false,
+      duplicada: false,
+    };
   }
 }
 
@@ -209,7 +229,6 @@ const servidor = createServer(async (req, res) => {
         return responder(res, 503, "WhatsApp não está conectado.");
       }
 
-      // Recupera o telefone diretamente do PostgreSQL.
       const contato = await consultarContatoSessao(sessionId);
       const telefone = normalizarTelefone(contato.telefone);
 
@@ -239,7 +258,7 @@ const servidor = createServer(async (req, res) => {
       }
 
       // O ChatbotController registra essa mensagem no histórico.
-      // Não registrar novamente aqui para evitar duplicidade.
+      // Não registrar novamente aqui.
 
       console.log("Mensagem administrativa enviada:", telefone);
 
@@ -461,12 +480,12 @@ async function processarMensagem(socket, mensagem) {
     console.log(`Mensagem recebida de: ${telefone}`);
     console.log(`Mensagem: ${texto}`);
 
-    // O backend localiza ou cria a sessão no PostgreSQL.
+    // Localiza ou cria a sessão no PostgreSQL.
     const sessao = await obterSessao(telefone);
     const sessionId = sessao.sessionId;
 
-    // Registra a mensagem do cliente antes de consultar o estado.
-    await registrarMensagemNoBackend({
+    // Registra a mensagem antes de qualquer processamento.
+    const registro = await registrarMensagemNoBackend({
       sessionId,
       idMensagemWhatsapp: mensagem.key?.id,
       remetente: "CLIENTE",
@@ -474,7 +493,19 @@ async function processarMensagem(socket, mensagem) {
       tipoMidia: "TEXTO",
     });
 
-    // O estado é sempre consultado no PostgreSQL.
+    // Não processa mensagens que não foram persistidas.
+    if (!registro.sucesso) {
+      console.error("Mensagem não foi persistida. Processamento interrompido.");
+      return;
+    }
+
+    // Impede respostas duplicadas.
+    if (registro.duplicada) {
+      console.log("Mensagem já processada anteriormente. Ignorando.");
+      return;
+    }
+
+    // O PostgreSQL é a fonte de verdade do estado do atendimento.
     const status = await consultarStatusSessao(sessionId);
 
     if (
@@ -502,6 +533,7 @@ async function processarMensagem(socket, mensagem) {
       return;
     }
 
+    // Chama a ChatbotIA somente quando o atendimento pertence ao bot.
     const respostaApi = await fetch(API_CHATBOT, {
       method: "POST",
       headers: {
@@ -533,13 +565,20 @@ async function processarMensagem(socket, mensagem) {
         text: dados.resposta,
       });
 
-      await registrarMensagemNoBackend({
+      // Registra a resposta enviada pelo bot.
+      const registroBot = await registrarMensagemNoBackend({
         sessionId,
         idMensagemWhatsapp: resultadoEnvio?.key?.id,
         remetente: "BOT",
         conteudo: dados.resposta,
         tipoMidia: "TEXTO",
       });
+
+      if (!registroBot.sucesso) {
+        console.error(
+          "A resposta foi enviada, mas não foi persistida no histórico.",
+        );
+      }
 
       console.log("Resposta automática enviada.");
     } else {
