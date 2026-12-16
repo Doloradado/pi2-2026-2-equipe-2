@@ -39,6 +39,63 @@ def identificar_saudacao(mensagem: str) -> bool:
     return bool(re.fullmatch(padrao, texto))
 
 
+def identificar_modalidades(mensagem: str) -> set[str]:
+    texto = normalizar_mensagem(mensagem)
+
+    modalidades = {
+        "mensal": r"\bmensal(?:idade)?\b",
+        "trimestral": r"\btrimestral\b",
+        "semestral": r"\bsemestral\b",
+        "anual": r"\banual\b",
+    }
+
+    return {
+        modalidade
+        for modalidade, padrao in modalidades.items()
+        if re.search(padrao, texto)
+    }
+
+
+def eh_consulta_de_preco(mensagem: str) -> bool:
+    texto = normalizar_mensagem(mensagem)
+
+    padroes = (
+        r"\bpreco\b",
+        r"\bvalor\b",
+        r"\bquanto custa\b",
+        r"\bquanto fica\b",
+        r"\bqual o custo\b",
+        r"\bqual o investimento\b",
+        r"\bforma de pagamento\b",
+        r"\bparcelamento\b",
+        r"\bparcelar\b",
+    )
+
+    return any(re.search(padrao, texto) for padrao in padroes)
+
+
+def eh_consulta_de_recursos(mensagem: str) -> bool:
+    texto = normalizar_mensagem(mensagem)
+
+    padroes = (
+        r"\binclui\b",
+        r"\bincluido\b",
+        r"\bincluida\b",
+        r"\bincluso\b",
+        r"\binclusa\b",
+        r"\brecursos\b",
+        r"\bbeneficios\b",
+        r"\btreino\b",
+        r"\btreinos\b",
+        r"\bplano alimentar\b",
+        r"\bo que tem\b",
+        r"\bo que oferece\b",
+        r"\bo que contempla\b",
+    )
+
+    return any(re.search(padrao, texto) for padrao in padroes)
+
+
 @dataclass
 class SessaoLocal:
     historico: list[dict] = field(default_factory=list)
@@ -63,14 +120,23 @@ class AtendimentoService:
 
         contexto = self._obter_contexto_backend(session_id)
 
-        status_atendimento = contexto.get("statusAtendimento") or "BOT"
+        status_atendimento = (contexto.get("statusAtendimento") or "BOT").upper()
+
         sessao.resumo_persistido = contexto.get("resumoTags") or ""
+
+        motivo_persistido, resumo_persistido = self._extrair_dados_transferencia(
+            sessao.resumo_persistido
+        )
 
         if status_atendimento in (
             "AGUARDANDO_HUMANO",
             "EM_ATENDIMENTO_HUMANO",
         ):
             sessao.aguardando_humano = True
+            sessao.motivo_transferencia = (
+                motivo_persistido or sessao.motivo_transferencia
+            )
+            sessao.resumo_para_humano = resumo_persistido or sessao.resumo_para_humano
 
             return {
                 "resposta": (
@@ -79,17 +145,21 @@ class AtendimentoService:
                 ),
                 "transferencia_humana": True,
                 "motivo_transferencia": sessao.motivo_transferencia,
-                "resumo_para_humano": sessao.resumo_persistido,
+                "resumo_para_humano": sessao.resumo_para_humano,
                 "status_atendimento": status_atendimento,
             }
 
+        if status_atendimento != "BOT":
+            raise RuntimeError(
+                f"Estado de atendimento não reconhecido: {status_atendimento}"
+            )
+
         sessao.aguardando_humano = False
+
         sessao.historico = self._converter_historico(contexto.get("mensagens", []))
 
         ultima_mensagem = sessao.historico[-1] if sessao.historico else None
 
-        # No WhatsApp, a mensagem já foi persistida antes desta chamada.
-        # Em chamadas diretas à API, ela pode ainda não existir no Backend.
         if not (
             ultima_mensagem
             and ultima_mensagem.get("role") == "user"
@@ -127,28 +197,43 @@ class AtendimentoService:
             }
 
         else:
-            conhecimento = self.conhecimento.obter_contexto(
-                mensagem,
-                sessao.historico[:-1],
-            )
+            resposta_deterministica = self._responder_consulta_comercial(mensagem)
 
-            if sessao.resumo_persistido:
-                conhecimento += (
-                    "\n\nRESUMO ANTERIOR DA SESSÃO:\n"
-                    + sessao.resumo_persistido
-                    + "\n\nUtilize esse resumo como contexto complementar. "
-                    "Não o trate como uma mensagem nova do cliente."
+            if resposta_deterministica:
+                resposta = {
+                    "resposta": resposta_deterministica,
+                    "transferencia_humana": False,
+                    "motivo_transferencia": "",
+                    "resumo_para_humano": "",
+                }
+
+            else:
+                conhecimento = self.conhecimento.obter_contexto(
+                    mensagem,
+                    sessao.historico[:-1],
                 )
 
-            historico_modelo = [
-                {
-                    "role": "system",
-                    "content": conhecimento,
-                },
-                *sessao.historico[-MAX_HISTORY_MESSAGES:],
-            ]
+                historico_modelo = [
+                    {
+                        "role": "system",
+                        "content": conhecimento,
+                    },
+                    *sessao.historico[-MAX_HISTORY_MESSAGES:],
+                ]
 
-            resposta = self.ollama.responder(historico_modelo)
+                resposta = self.ollama.responder(historico_modelo)
+
+                if not isinstance(resposta, dict):
+                    raise RuntimeError(
+                        "A ChatbotIA retornou uma resposta em formato inválido."
+                    )
+
+        if not isinstance(resposta.get("resposta"), str):
+            raise RuntimeError("A ChatbotIA não retornou um texto de resposta válido.")
+
+        resposta["transferencia_humana"] = bool(
+            resposta.get("transferencia_humana", False)
+        )
 
         if resposta["transferencia_humana"]:
             motivo = (resposta.get("motivo_transferencia") or "").strip()
@@ -157,18 +242,21 @@ class AtendimentoService:
                 motivo or "Necessidade de continuidade pela equipe"
             )
 
-            # Reutiliza o resumo que o modelo já gerou.
-            # Só faz outra chamada quando não existe resumo válido.
             resumo = resposta.get("resumo_para_humano")
 
             if not isinstance(resumo, str) or not resumo.strip():
                 resumo = self._gerar_resumo_ia(
                     sessao.historico,
                     resposta["motivo_transferencia"],
-                    sessao.resumo_persistido,
+                    "",
                 )
 
             resposta["resumo_para_humano"] = resumo.strip()
+
+            if not resposta["resumo_para_humano"]:
+                raise RuntimeError(
+                    "Não foi possível gerar um resumo válido para a transferência."
+                )
 
         sessao.historico.append(
             {
@@ -190,6 +278,66 @@ class AtendimentoService:
                 "AGUARDANDO_HUMANO" if sessao.aguardando_humano else "BOT"
             ),
         }
+
+    @staticmethod
+    def _responder_consulta_comercial(mensagem: str) -> str | None:
+        modalidades = identificar_modalidades(mensagem)
+        consulta_preco = eh_consulta_de_preco(mensagem)
+        consulta_recursos = eh_consulta_de_recursos(mensagem)
+
+        if not consulta_preco and not consulta_recursos:
+            return None
+
+        if not modalidades:
+            if consulta_preco:
+                return (
+                    "A consultoria possui modalidades mensal, trimestral, "
+                    "semestral e anual. Qual delas você deseja consultar?"
+                )
+
+            return None
+
+        if len(modalidades) > 1:
+            return (
+                "A consultoria possui modalidades mensal, trimestral, "
+                "semestral e anual. Sobre qual plano você deseja saber?"
+            )
+
+        modalidade = next(iter(modalidades))
+
+        if modalidade != "trimestral":
+            nome_modalidade = {
+                "mensal": "mensal",
+                "semestral": "semestral",
+                "anual": "anual",
+            }[modalidade]
+
+            return (
+                f"As informações sobre valores e recursos do plano {nome_modalidade} "
+                "precisam ser confirmadas com Wilson ou um responsável. "
+                "Não quero passar informações incorretas."
+            )
+
+        return None
+
+    @staticmethod
+    def _extrair_dados_transferencia(resumo_tags: str) -> tuple[str, str]:
+        if not isinstance(resumo_tags, str) or not resumo_tags.strip():
+            return "", ""
+
+        padrao = re.search(
+            r"Motivo da transferência:\s*(.*?)" r"\s*Resumo:\s*(.*)",
+            resumo_tags,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+
+        if not padrao:
+            return "", resumo_tags.strip()
+
+        motivo = padrao.group(1).strip()
+        resumo = padrao.group(2).strip()
+
+        return motivo, resumo
 
     def _obter_contexto_backend(self, session_id: UUID) -> dict:
         if not BACKEND_API_KEY:
@@ -281,22 +429,23 @@ class AtendimentoService:
         )
 
         instrucao = (
-            "Gere um resumo objetivo da conversa para um atendente humano do "
-            "Método HOOK. A transferência já foi decidida pelo sistema. "
+            "Gere um resumo objetivo da conversa para um atendente humano "
+            "do Método HOOK. A transferência já foi decidida pelo sistema. "
             "A solicitação do CLIENTE é a parte mais importante do resumo. "
-            "Não produza um resumo composto apenas pelas informações fornecidas "
-            "pelo BOT. Registre o que o cliente perguntou, solicitou ou informou "
-            "e, quando relevante, o que o BOT respondeu. "
-            "Inclua dúvidas ainda não esclarecidas e o motivo pelo qual a equipe "
-            "humana precisa dar continuidade. "
+            "Não produza um resumo composto apenas pelas informações "
+            "fornecidas pelo BOT. Registre o que o cliente perguntou, "
+            "solicitou ou informou e, quando relevante, o que o BOT respondeu. "
+            "Inclua dúvidas ainda não esclarecidas e o motivo pelo qual a "
+            "equipe humana precisa dar continuidade. "
             "Utilize somente fatos presentes no histórico. Não invente dados, "
             "não faça suposições e não atribua ao cliente informações ditas "
             "somente pelo BOT. "
             "Não repita a conversa integralmente. "
             f"Motivo da transferência: {motivo}. "
-            f"Última solicitação identificada do cliente: {ultima_solicitacao}. "
+            f"Última solicitação identificada do cliente: "
+            f"{ultima_solicitacao}. "
             f"Resumo anterior da sessão: "
-            f"{resumo_anterior or 'Não existe resumo anterior.'}. "
+            f"{resumo_anterior or 'Não existe resumo anterior relevante.'}. "
             "Retorne o resultado no campo resumo_para_humano."
         )
 

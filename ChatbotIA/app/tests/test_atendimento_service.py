@@ -11,6 +11,7 @@ class OllamaFake:
         self.chamadas = 0
         self.chamadas_resumo = 0
         self.chamadas_resposta = 0
+        self.ultimo_historico = None
 
         self.resultado = resultado or {
             "resposta": "O plano trimestral custa R$ 349,90.",
@@ -21,6 +22,7 @@ class OllamaFake:
 
     def responder(self, historico):
         self.chamadas += 1
+        self.ultimo_historico = historico
 
         instrucoes = [
             item.get("content", "")
@@ -226,10 +228,63 @@ class AtendimentoServiceTests(BackendMockMixin, unittest.TestCase):
 
         servico.processar_mensagem(
             uuid4(),
-            "Quanto custa?",
+            "Como funciona a consultoria?",
         )
 
         self.assertEqual(modelo.chamadas_resposta, 1)
+
+        mensagens_conversa = [
+            item
+            for item in modelo.ultimo_historico
+            if item.get("role") in ("user", "assistant")
+        ]
+
+        self.assertEqual(
+            mensagens_conversa,
+            [
+                {
+                    "role": "user",
+                    "content": "Quero conhecer a consultoria.",
+                },
+                {
+                    "role": "assistant",
+                    "content": "Posso explicar como funciona.",
+                },
+                {
+                    "role": "user",
+                    "content": "Como funciona a consultoria?",
+                },
+            ],
+        )
+
+    def test_preco_sem_modalidade_nao_chama_ollama(self):
+        modelo = OllamaFake()
+        servico = AtendimentoService(modelo)
+
+        resultado = servico.processar_mensagem(
+            uuid4(),
+            "Quanto custa?",
+        )
+
+        self.assertIn("Qual delas você deseja consultar?", resultado["resposta"])
+        self.assertFalse(resultado["transferencia_humana"])
+        self.assertEqual(modelo.chamadas, 0)
+
+    def test_recursos_semestral_nao_chama_ollama(self):
+        modelo = OllamaFake()
+        servico = AtendimentoService(modelo)
+
+        resultado = servico.processar_mensagem(
+            uuid4(),
+            "O que está incluído no plano semestral?",
+        )
+
+        self.assertIn(
+            "precisam ser confirmadas",
+            resultado["resposta"],
+        )
+        self.assertFalse(resultado["transferencia_humana"])
+        self.assertEqual(modelo.chamadas, 0)
 
 
 class AtendimentoTransferenciasAdicionaisTests(

@@ -1,32 +1,25 @@
 {
   "fonte": {
-    "documento": "Manual do Agente – Atendimento Hook (Método HOOK)",
+    "documento": "Manual do Agente - Atendimento Hook (Método HOOK)",
     "responsavel": "Wilson Meireles",
     "finalidade": "Base oficial de informações da Consultoria Online Método HOOK.",
-    "regra_principal": "Utilizar somente informações confirmadas. Não inventar serviços, resultados, benefícios ou condições comerciais."
+    "regra_principal": "Utilizar somente informações expressamente confirmadas. Informações ausentes não podem ser completadas por suposições."
   },
   "institucional": {
     "nome": "Consultoria Online Método HOOK de Emagrecimento",
     "responsavel": "Wilson Meireles",
-    "descricao": "Consultoria fitness online voltada a pessoas que desejam emagrecer, melhorar o condicionamento físico e desenvolver hábitos mais saudáveis.",
-    "canal": "WhatsApp Business",
-    "objetivo": "Compreender as necessidades do cliente, apresentar informações sobre a consultoria e esclarecer dúvidas comerciais."
+    "descricao": "Consultoria online de emagrecimento.",
+    "objetivo_atendimento": "Esclarecer dúvidas sobre a consultoria, apresentar informações comerciais confirmadas e conduzir o cliente ao próximo passo adequado."
   },
   "atendimento": {
-    "funcionamento": "O atendimento considera os objetivos, as necessidades e as informações já fornecidas pelo cliente. Não segue um roteiro rígido.",
-    "fluxo": [
-      "Compreender o que o cliente procura.",
-      "Esclarecer dúvidas pertinentes à consultoria.",
-      "Relacionar as necessidades do cliente às informações oficiais disponíveis.",
-      "Apresentar as modalidades e condições comerciais confirmadas quando houver interesse.",
-      "Conduzir ao próximo passo adequado."
-    ],
     "continuidade": [
+      "Considerar o histórico disponível.",
       "Aproveitar informações que o cliente já forneceu.",
       "Não repetir perguntas desnecessariamente.",
-      "Responder diretamente à dúvida ou objeção apresentada.",
+      "Responder diretamente à dúvida apresentada.",
       "Respeitar a decisão do cliente.",
-      "Não presumir objetivos, dificuldades ou preferências."
+      "Não presumir objetivos, dificuldades ou preferências.",
+      "Não inventar etapas de atendimento ou funcionamento da consultoria."
     ],
     "dificuldades_comuns": {
       "possibilidades": [
@@ -37,30 +30,33 @@
         "Vontade frequente de doces e alimentos processados.",
         "Pouco tempo disponível.",
         "Experiências anteriores com consultorias ou programas não concluídos.",
-        "Busca por perda de peso sem planejamento estruturado."
+        "Busca por perda de peso."
       ],
-      "regra": "Essas situações são exemplos de necessidades possíveis. Não devem ser atribuídas ao cliente sem que ele as relate."
+      "regra": "Essas situações são exemplos de possíveis necessidades. Não devem ser atribuídas ao cliente sem que ele as relate. Não presuma que a consultoria ofereça uma solução específica para cada situação."
     }
   },
   "recursos": {
-    "treinos_personalizados": "Treinos personalizados conforme os objetivos, o nível e as condições do aluno.",
-    "treino_em_casa": "Possibilidade de realizar treinos em casa, conforme a modalidade e o serviço contratado.",
-    "aplicativo": "Aplicativo com vídeos demonstrativos dos exercícios.",
-    "avaliacoes": "Questionários e avaliações utilizados para conhecer as necessidades individuais.",
-    "acompanhamento": "Acompanhamento da evolução e ajustes no planejamento, conforme o serviço contratado.",
-    "suporte": "Suporte pelo WhatsApp, conforme as condições do plano.",
-    "orientacao_nutricional": "Orientação nutricional somente nas modalidades que incluam esse serviço e respeitando a atuação do profissional habilitado.",
-    "relacao_com_necessidades": {
-      "perda_de_motivacao": "O acompanhamento e o suporte podem ser relevantes para quem relata dificuldade de manter a constância, desde que estejam incluídos no serviço contratado.",
-      "treino_em_casa": "A possibilidade de treinar em casa depende das condições da modalidade contratada.",
-      "dificuldade_com_exercicios": "O aplicativo possui vídeos demonstrativos dos exercícios. Sua disponibilidade deve ser confirmada para a modalidade.",
-      "dificuldade_alimentar": "A orientação nutricional depende de sua inclusão no serviço contratado.",
-      "falta_de_tempo": "O planejamento dos treinos pode considerar a disponibilidade do aluno, conforme as condições do serviço.",
-      "tentativas_anteriores": "O planejamento pode oferecer direcionamento ao aluno, sem garantia de resultados."
-    },
-    "restricao": "A existência de um recurso na consultoria não significa que esteja incluído em todas as modalidades. Não atribuir recursos específicos a um plano sem confirmação expressa."
+    "regra": "Não presumir a existência, disponibilidade ou inclusão de recursos que não estejam expressamente confirmados nas informações comerciais oficiais.",
+    "recursos_confirmados_trimestral": [
+      "3 treinos personalizados",
+      "1 plano alimentar"
+    ],
+    "recursos_nao_confirmados": [
+      "Acompanhamento contínuo.",
+      "Suporte pelo WhatsApp.",
+      "Aplicativo.",
+      "Vídeos demonstrativos.",
+      "Avaliação inicial.",
+      "Questionários.",
+      "Ajustes periódicos.",
+      "Treino em casa.",
+      "Contato periódico com profissionais.",
+      "Outros serviços não documentados."
+    ],
+    "restricao": "A ausência de confirmação não significa que um recurso não exista. Significa apenas que o atendimento automatizado não pode afirmá-lo como disponível ou incluído."
   },
   "planos": {
+    "modalidades_existentes": ["Mensal", "Trimestral", "Semestral", "Anual"],
     "trimestral": {
       "nome": "Plano trimestral",
       "duracao": "3 meses",
@@ -78,9 +74,8 @@
     },
     "outras_modalidades": {
       "modalidades_existentes": ["Mensal", "Semestral", "Anual"],
-      "orientacao": "As modalidades mensal, semestral e anual também estão disponíveis.",
       "informacoes_pendentes": [
-        "Valores.",
+        "Preços.",
         "Condições de pagamento.",
         "Recursos incluídos.",
         "Duração detalhada.",
@@ -97,9 +92,9 @@
     },
     "objecoes": {
       "preco": "O plano trimestral custa R$ 349,90 e inclui 3 treinos personalizados e 1 plano alimentar. O pagamento pode ser parcelado em até 12 vezes no cartão, conforme as condições do link oficial.",
-      "falta_de_tempo": "O planejamento dos treinos pode considerar a disponibilidade do aluno, conforme as condições do serviço contratado.",
-      "medo_de_desistir": "A disponibilidade de acompanhamento e suporte depende da modalidade contratada. Não há garantia de constância ou resultados.",
-      "tentativas_frustradas": "O planejamento pode oferecer direcionamento, mas não garante resultados diferentes de experiências anteriores.",
+      "falta_de_tempo": "Reconhecer a dificuldade relatada pelo cliente. Não prometer adaptações, disponibilidade ou resultados.",
+      "medo_de_desistir": "Reconhecer a preocupação. Não prometer acompanhamento, suporte, constância ou resultados.",
+      "tentativas_frustradas": "Reconhecer a experiência sem julgamento. Não garantir resultados diferentes de experiências anteriores.",
       "desejo_de_pensar": "O cliente pode avaliar a proposta e decidir no próprio tempo, sem pressão.",
       "decisao_compartilhada": "A decisão de conversar com familiares ou outras pessoas antes da contratação deve ser respeitada."
     }
@@ -108,8 +103,7 @@
     "modalidade_trimestral": "Quando o cliente decidir contratar o plano trimestral, o atendimento humano finalizará as etapas da contratação e orientará sobre o pagamento.",
     "link_pagamento": "Utilizar somente link oficial fornecido pela empresa e disponível na integração.",
     "link_indisponivel": "Quando o link não estiver disponível na integração, Wilson ou a equipe deverá fornecê-lo.",
-    "confirmacao": "Não afirmar que uma contratação foi concluída ou que um pagamento foi aprovado sem confirmação efetiva.",
-    "apos_pagamento": "Após confirmação real do pagamento, os próximos passos de cadastro e avaliação inicial devem seguir as orientações oficiais da equipe."
+    "confirmacao": "Não afirmar que uma contratação foi concluída ou que um pagamento foi aprovado sem confirmação efetiva."
   },
   "saude_e_responsabilidade": {
     "proibicoes": [

@@ -6,7 +6,6 @@ from pathlib import Path
 
 class ConhecimentoService:
     MAX_SECOES = 4
-    MAX_MENSAGENS_HISTORICO = 4
 
     MODALIDADES = {
         "trimestral": "trimestral",
@@ -17,6 +16,8 @@ class ConhecimentoService:
         "6 meses": "semestral",
         "doze meses": "anual",
         "12 meses": "anual",
+        "tres meses": "trimestral",
+        "3 meses": "trimestral",
     }
 
     REFERENCIAS_AO_CONTEXTO = (
@@ -37,6 +38,9 @@ class ConhecimentoService:
         "e o parcelamento",
         "me fale mais",
         "mais detalhes",
+        "e os beneficios",
+        "quais beneficios",
+        "o que oferece",
     )
 
     PALAVRAS_CHAVE = {
@@ -91,8 +95,11 @@ class ConhecimentoService:
             "suporte",
             "servicos",
             "beneficio",
+            "beneficios",
             "vantagem",
+            "vantagens",
             "diferencial",
+            "diferenciais",
             "o que oferece",
             "o que tem",
             "personaliza",
@@ -123,7 +130,6 @@ class ConhecimentoService:
             "pagar",
             "cartao",
             "cadastro",
-            "avaliacao inicial",
         ),
         "saude": (
             "saude",
@@ -147,90 +153,13 @@ class ConhecimentoService:
         ),
     }
 
-    RECURSOS_POR_TEMA = {
-        "treinos_personalizados": (
-            "treino",
-            "treinos",
-            "treinamento",
-            "exercicio",
-            "exercicios",
-            "personalizacao",
-            "personalizar",
-            "personalizado",
-        ),
-        "treino_em_casa": (
-            "treino em casa",
-            "treinos em casa",
-            "em casa",
-        ),
-        "aplicativo": (
-            "aplicativo",
-            "app",
-            "video",
-            "videos",
-        ),
-        "avaliacoes": (
-            "avaliacao",
-            "avaliacoes",
-            "questionario",
-            "questionarios",
-        ),
-        "acompanhamento": (
-            "acompanhamento",
-            "acompanhar",
-            "evolucao",
-            "ajustes",
-            "ajustar",
-        ),
-        "suporte": (
-            "suporte",
-            "whatsapp",
-        ),
-        "orientacao_nutricional": (
-            "nutricional",
-            "alimentar",
-            "alimentacao",
-            "dieta",
-        ),
-    }
-
-    RELACAO_RECURSOS_POR_TEMA = {
-        "perda_de_motivacao": (
-            "motivacao",
-            "desanimo",
-            "desistir",
-            "constancia",
-            "disciplina",
-        ),
-        "treino_em_casa": ("casa",),
-        "dificuldade_com_exercicios": (
-            "exercicio",
-            "treino",
-        ),
-        "dificuldade_alimentar": (
-            "alimentacao",
-            "alimentar",
-            "dieta",
-            "doces",
-        ),
-        "falta_de_tempo": (
-            "tempo",
-            "rotina",
-            "disponibilidade",
-        ),
-        "tentativas_anteriores": (
-            "ja tentei",
-            "tentativas",
-        ),
-    }
-
     CAMINHOS_SECOES = {
         "institucional": "institucional",
         "atendimento": "atendimento",
         "dificuldades": "atendimento.dificuldades_comuns",
         "recursos": "recursos",
         "plano_trimestral": "planos.trimestral",
-        "outras_modalidades": "planos.outras_modalidades",
+        "outras_modalidades": "planos",
         "objecoes": "planos.objecoes",
         "contratacao": "contratacao",
         "saude": "saude_e_responsabilidade",
@@ -255,16 +184,29 @@ class ConhecimentoService:
             Path(__file__).resolve().parent.parent / "knowledge" / "metodo_hook.json"
         )
 
+        if not caminho.exists():
+            raise FileNotFoundError(
+                f"Arquivo de conhecimento não encontrado: {caminho}"
+            )
+
         with caminho.open("r", encoding="utf-8") as arquivo:
             self.conhecimento = json.load(arquivo)
+
+        if not isinstance(self.conhecimento, dict):
+            raise ValueError(
+                "A estrutura do arquivo metodo_hook.json deve ser um objeto JSON."
+            )
 
     @staticmethod
     def _normalizar(texto: str) -> str:
         texto = unicodedata.normalize("NFD", texto.lower())
+
         texto = "".join(
             caractere for caractere in texto if unicodedata.category(caractere) != "Mn"
         )
+
         texto = re.sub(r"[^\w\s]", " ", texto)
+
         return re.sub(r"\s+", " ", texto).strip()
 
     @staticmethod
@@ -306,6 +248,37 @@ class ConhecimentoService:
             for referencia in self.REFERENCIAS_AO_CONTEXTO
         )
 
+    def _ultima_mensagem_usuario(
+        self,
+        historico: list[dict] | None,
+        mensagem_atual: str,
+    ) -> str | None:
+        if not historico:
+            return None
+
+        mensagem_atual_normalizada = self._normalizar(mensagem_atual)
+
+        for item in reversed(historico):
+            if not isinstance(item, dict):
+                continue
+
+            if item.get("role") != "user":
+                continue
+
+            conteudo = item.get("content", "")
+
+            if not isinstance(conteudo, str):
+                continue
+
+            conteudo_normalizado = self._normalizar(conteudo)
+
+            if conteudo_normalizado == mensagem_atual_normalizada:
+                continue
+
+            return conteudo_normalizado
+
+        return None
+
     def _resolver_modalidades(
         self,
         texto: str,
@@ -316,22 +289,18 @@ class ConhecimentoService:
         if modalidades:
             return modalidades
 
-        if not historico or not self._eh_referencia_contextual(texto):
+        if not self._eh_referencia_contextual(texto):
             return set()
 
-        mensagens = [
-            item.get("content", "")
-            for item in historico
-            if item.get("role") == "user" and isinstance(item.get("content"), str)
-        ][-self.MAX_MENSAGENS_HISTORICO :]
+        ultima_mensagem = self._ultima_mensagem_usuario(
+            historico,
+            texto,
+        )
 
-        for mensagem in reversed(mensagens):
-            modalidades = self._modalidades_na_mensagem(self._normalizar(mensagem))
+        if not ultima_mensagem:
+            return set()
 
-            if modalidades:
-                return modalidades
-
-        return set()
+        return self._modalidades_na_mensagem(ultima_mensagem)
 
     def _eh_consulta_de_preco(self, texto: str) -> bool:
         termos = (
@@ -344,6 +313,7 @@ class ConhecimentoService:
             "parcelamento",
             "parcelar",
             "parcelas",
+            "investimento",
         )
 
         return any(self._contem_expressao(texto, termo) for termo in termos)
@@ -370,6 +340,30 @@ class ConhecimentoService:
             "outras opcoes",
             "tem outro",
             "tem outra",
+            "sem ser",
+            "diferente do",
+            "diferente da",
+            "fora o",
+            "fora a",
+            "alem do",
+            "alem da",
+        )
+
+        return any(self._contem_expressao(texto, termo) for termo in termos)
+
+    def _eh_consulta_de_beneficios(self, texto: str) -> bool:
+        termos = (
+            "beneficio",
+            "beneficios",
+            "vantagem",
+            "vantagens",
+            "diferencial",
+            "diferenciais",
+            "o que inclui",
+            "o que oferece",
+            "o que tem",
+            "servicos",
+            "recursos",
         )
 
         return any(self._contem_expressao(texto, termo) for termo in termos)
@@ -385,32 +379,38 @@ class ConhecimentoService:
             if any(self._contem_expressao(texto, palavra) for palavra in palavras):
                 secoes.append(secao)
 
-        if self._eh_consulta_de_modalidades(texto):
+        consulta_modalidades = self._eh_consulta_de_modalidades(texto)
+        pedido_outra_opcao = self._eh_pedido_de_outra_opcao(texto)
+        consulta_preco = self._eh_consulta_de_preco(texto)
+        consulta_beneficios = self._eh_consulta_de_beneficios(texto)
+
+        if consulta_modalidades:
             secoes.extend(("plano_trimestral", "outras_modalidades"))
 
-        elif "trimestral" in modalidades:
-            secoes.append("plano_trimestral")
-
-        elif modalidades.intersection({"mensal", "semestral", "anual"}):
+        elif pedido_outra_opcao:
             secoes.append("outras_modalidades")
 
-        elif self._eh_pedido_de_outra_opcao(texto):
+        elif modalidades:
+            if "trimestral" in modalidades:
+                secoes.append("plano_trimestral")
+
+            if modalidades - {"trimestral"}:
+                secoes.append("outras_modalidades")
+
+        elif consulta_preco:
+            # Sem modalidade identificada, não disponibiliza
+            # o preço do trimestral.
             secoes.append("outras_modalidades")
 
-        elif self._eh_consulta_de_preco(texto):
+        elif consulta_beneficios:
+            # Disponibiliza os recursos confirmados do trimestral,
+            # mas sem carregar os dados comerciais e o preço.
+            secoes.append("recursos")
+
+        if "contratacao" in secoes and not modalidades and not pedido_outra_opcao:
             secoes.append("plano_trimestral")
 
-        if (
-            "contratacao" in secoes
-            and not modalidades
-            and not self._eh_pedido_de_outra_opcao(texto)
-        ):
-            secoes.append("plano_trimestral")
-
-        if modalidades == {"trimestral"}:
-            secoes = [secao for secao in secoes if secao != "outras_modalidades"]
-
-        elif modalidades and "trimestral" not in modalidades:
+        if modalidades and "trimestral" not in modalidades and not pedido_outra_opcao:
             secoes = [
                 secao
                 for secao in secoes
@@ -418,39 +418,6 @@ class ConhecimentoService:
             ]
 
         return list(dict.fromkeys(secoes))
-
-    def _selecionar_recursos(
-        self,
-        texto: str,
-        recursos: dict,
-    ) -> dict:
-        selecionados = {
-            campo: recursos[campo]
-            for campo, palavras in self.RECURSOS_POR_TEMA.items()
-            if campo in recursos
-            and any(self._contem_expressao(texto, palavra) for palavra in palavras)
-        }
-
-        if not selecionados:
-            return {"restricao": recursos.get("restricao", "")}
-
-        if recursos.get("restricao"):
-            selecionados["restricao"] = recursos["restricao"]
-
-        relacoes = recursos.get("relacao_com_necessidades", {})
-
-        if isinstance(relacoes, dict):
-            relacoes_selecionadas = {
-                campo: relacoes[campo]
-                for campo, palavras in self.RELACAO_RECURSOS_POR_TEMA.items()
-                if campo in relacoes
-                and any(self._contem_expressao(texto, palavra) for palavra in palavras)
-            }
-
-            if relacoes_selecionadas:
-                selecionados["relacao_com_necessidades"] = relacoes_selecionadas
-
-        return selecionados
 
     def _montar_secoes(
         self,
@@ -473,8 +440,33 @@ class ConhecimentoService:
             if conteudo is None:
                 continue
 
-            if secao == "recursos" and isinstance(conteudo, dict):
-                conteudo = self._selecionar_recursos(texto, conteudo)
+            if secao == "recursos":
+                if not isinstance(conteudo, dict):
+                    continue
+
+                conteudo = {
+                    "regra": conteudo.get("regra", ""),
+                    "recursos_confirmados_trimestral": conteudo.get(
+                        "recursos_confirmados_trimestral",
+                        [],
+                    ),
+                    "restricao": conteudo.get("restricao", ""),
+                }
+
+            if secao == "outras_modalidades":
+                if not isinstance(conteudo, dict):
+                    continue
+
+                conteudo = {
+                    "modalidades_existentes": conteudo.get(
+                        "modalidades_existentes",
+                        [],
+                    ),
+                    "outras_modalidades": conteudo.get(
+                        "outras_modalidades",
+                        {},
+                    ),
+                }
 
             resultado.append((secao, conteudo))
 
@@ -486,21 +478,55 @@ class ConhecimentoService:
         historico: list[dict] | None = None,
     ) -> str:
         texto = self._normalizar(mensagem)
-        modalidades = self._resolver_modalidades(texto, historico)
 
-        secoes = self._identificar_secoes(texto, modalidades)
+        modalidades = self._resolver_modalidades(
+            texto,
+            historico,
+        )
 
-        secoes.sort(key=lambda secao: self.PRIORIDADE_SECOES.index(secao))
+        secoes = self._identificar_secoes(
+            texto,
+            modalidades,
+        )
 
-        secoes = secoes[: self.MAX_SECOES]
+        secoes = [secao for secao in self.PRIORIDADE_SECOES if secao in secoes][
+            : self.MAX_SECOES
+        ]
 
         partes = [
             "INFORMAÇÕES OFICIAIS DE REFERÊNCIA.",
-            "Use somente os fatos presentes nas seções recuperadas.",
-            "A ausência de uma informação não autoriza inventar ou presumir dados.",
+            "Utilize somente os fatos expressamente confirmados.",
+            "Não transforme informações pendentes em fatos.",
+            "A ausência de informação não autoriza suposições.",
+            (
+                "Não invente preços, condições de pagamento, benefícios, "
+                "serviços, suporte ou características dos planos."
+            ),
+            (
+                "O preço de R$ 349,90 e as condições de até 12x no cartão "
+                "são exclusivos do plano trimestral. Nunca atribua esses "
+                "dados a outra modalidade."
+            ),
+            (
+                "Se a pergunta sobre preço não identificar a modalidade, "
+                "pergunte a qual plano o cliente se refere. Não presuma "
+                "que ele esteja perguntando pelo trimestral."
+            ),
+            (
+                "Os recursos confirmados do plano trimestral não devem "
+                "ser apresentados como recursos de outras modalidades."
+            ),
+            (
+                "Se uma informação comercial ou um benefício não estiver "
+                "explicitamente confirmado, informe que precisa ser "
+                "confirmado com Wilson ou um responsável."
+            ),
         ]
 
-        for nome, conteudo in self._montar_secoes(secoes, texto):
+        for nome, conteudo in self._montar_secoes(
+            secoes,
+            texto,
+        ):
             if isinstance(conteudo, (dict, list)):
                 conteudo = json.dumps(
                     conteudo,
