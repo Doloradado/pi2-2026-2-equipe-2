@@ -26,7 +26,19 @@ async function tratarResposta(response, mensagemErro) {
     catch {
       throw new Error(mensagemErro);
     }
-    throw new Error(dadosErro?.mensagem || mensagemErro);
+
+    const errosValidacao = Object.values(
+      dadosErro?.errors ?? {}
+    )
+      .flat()
+      .filter((mensagem) => typeof mensagem === "string" && mensagem.trim());
+
+    const mensagem =
+      dadosErro?.mensagem ||
+      errosValidacao.join(" ") ||
+      mensagemErro;
+
+    throw new Error(mensagem);
   }
 
   return await response.json();
