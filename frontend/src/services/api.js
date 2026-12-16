@@ -47,6 +47,7 @@ async function tratarResposta(response, mensagemErro) {
   }
   return await response.json();
 }
+
 export async function fazerLogin(email, senha) {
   const response = await fetch(`${AUTH_API_URL}/login`, {
     method: "POST",
@@ -134,12 +135,14 @@ export async function getMensagens(sessaoId) {
 
   return tratarResposta(response, "Erro ao buscar mensagens.");
 }
+
 export async function getSessaoPorId(sessaoId) {
   const response = await fetch(`${API_URL}/sessoes/${sessaoId}`, {
     headers: getHeaders(),
   });
   return tratarResposta(response, "Erro ao buscar sessão.");
 }
+
 export async function getPerfil() {
   const response = await fetch(`${AUTH_API_URL}/perfil`, {
     headers: getHeaders(),
@@ -177,4 +180,49 @@ export async function excluirCliente(clienteId) {
   });
 
   return tratarResposta(response, "Erro ao excluir cliente.");
+}
+
+export async function solicitarRecuperacao(telefone) {
+  const response = await fetch(`${AUTH_API_URL}/solicitar-recuperacao`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ telefone }),
+  });
+
+  return tratarResposta(
+    response,
+    "Não foi possível solicitar o código de recuperação.",
+  );
+}
+
+export async function validarCodigoRecuperacao(telefone, codigo) {
+  const response = await fetch(`${AUTH_API_URL}/validar-codigo`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ telefone, codigo }),
+  });
+
+  return tratarResposta(
+    response,
+    "Não foi possível validar o código.",
+  );
+}
+
+export async function redefinirSenha(telefone, codigo, novaSenha) {
+  const response = await fetch(`${AUTH_API_URL}/redefinir-senha`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ telefone, codigo, novaSenha }),
+  });
+
+  return tratarResposta(
+    response,
+    "Não foi possível redefinir a senha.",
+  );
 }
