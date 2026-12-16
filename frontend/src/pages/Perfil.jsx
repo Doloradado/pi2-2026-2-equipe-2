@@ -29,6 +29,8 @@ function Perfil() {
     })
     const [mensagemEmail, setMensagemEmail] = useState("")
     const [mensagemTelefone, setMensagemTelefone] = useState("")
+    const [erroAoAtualizarEmail, setErroAoAtualizarEmail] = useState(false)
+    const [erroAoAtualizarTelefone, setErroAoAtualizarTelefone] = useState(false)
 
     const [tentativaCarregamento, setTentativaCarregamento] = useState(0)
     useEffect(() => {
@@ -97,7 +99,7 @@ function Perfil() {
     }
     async function confirmarAlteracaoEmail() {
         setMensagemEmail("")
-
+        setErroAoAtualizarEmail(false)
         if (!validarFormularioEmail()) {
             return
         }
@@ -124,6 +126,7 @@ function Perfil() {
             setMensagemEmail(
                 error.message || "Erro ao atualizar e-mail."
             )
+            setErroAoAtualizarEmail(true)
         } finally {
             setSalvandoEmail(false)
         }
@@ -152,6 +155,7 @@ function Perfil() {
     }
     async function confirmarAlteracaoTelefone() {
         setMensagemTelefone("")
+        setErroAoAtualizarTelefone(false)
 
         if (!validarFormularioTelefone()) {
             return
@@ -179,6 +183,8 @@ function Perfil() {
             setMensagemTelefone(
                 error.message || "Erro ao atualizar telefone."
             )
+            setErroAoAtualizarTelefone(true)
+
         } finally {
             setSalvandoTelefone(false)
         }
@@ -289,6 +295,7 @@ function Perfil() {
                                         novoEmail: "",
                                     }))
                                     setMensagemEmail("")
+                                    setErroAoAtualizarEmail(false)
                                 }}
                                 aria-invalid={Boolean(errosEmail.novoEmail)}
                                 aria-describedby={
@@ -309,8 +316,9 @@ function Perfil() {
                         </div>
                         {mensagemEmail && (
                             <p
-                                role="status"
-                                className="font-inter text-sm text-amber-300"
+                                role={erroAoAtualizarEmail ? "alert" : "status"}
+                                className={`font-inter text-sm ${erroAoAtualizarEmail ? "text-red-400" : "text-green-400"
+                                    }`}
                             >
                                 {mensagemEmail}
                             </p>
@@ -325,6 +333,7 @@ function Perfil() {
                                     setErrosEmail({
                                         novoEmail: "",
                                     })
+                                    setErroAoAtualizarEmail(false)
                                     setModalEmailAberto(false)
                                 }}
                                 className="font-inter rounded-xl px-5 py-2 text-[24px] font-bold text-gray-300 hover:text-[#AD1818]"
@@ -366,8 +375,8 @@ function Perfil() {
                                         ...errosAtuais,
                                         novoTelefone: "",
                                     }))
-
                                     setMensagemTelefone("")
+                                    setErroAoAtualizarTelefone(false)
                                 }}
                                 aria-invalid={Boolean(errosTelefone.novoTelefone)}
                                 aria-describedby={
@@ -390,8 +399,9 @@ function Perfil() {
                         </div>
                         {mensagemTelefone && (
                             <p
-                                role="status"
-                                className="font-inter text-sm text-amber-300"
+                                role={erroAoAtualizarTelefone ? "alert" : "status"}
+                                className={`font-inter text-sm ${erroAoAtualizarTelefone ? "text-red-400" : "text-green-400"
+                                    }`}
                             >
                                 {mensagemTelefone}
                             </p>
@@ -405,6 +415,7 @@ function Perfil() {
                                         novoTelefone: "",
                                     })
                                     setMensagemTelefone("")
+                                    setErroAoAtualizarTelefone(false)
                                     setModalTelefoneAberto(false)
                                 }}
                                 className="font-inter rounded-xl px-5 py-2 text-[24px] font-bold text-gray-300 hover:text-[#AD1818]"
