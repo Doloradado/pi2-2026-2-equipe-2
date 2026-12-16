@@ -14,7 +14,6 @@ function Perfil() {
     const [modalEmailAberto, setModalEmailAberto] = useState(false)
     const [salvandoEmail, setSalvandoEmail] = useState(false)
 
-    const [senha, setSenha] = useState("")
     const [novoEmail, setNovoEmail] = useState("")
 
     const [modalTelefoneAberto, setModalTelefoneAberto] = useState(false)
@@ -23,20 +22,21 @@ function Perfil() {
 
     const [errosEmail, setErrosEmail] = useState({
         novoEmail: "",
-        senha: "",
+
     })
     const [errosTelefone, setErrosTelefone] = useState({
         novoTelefone: "",
-        senha: "",
     })
     const [mensagemEmail, setMensagemEmail] = useState("")
     const [mensagemTelefone, setMensagemTelefone] = useState("")
+
+    const [tentativaCarregamento, setTentativaCarregamento] = useState(0)
     useEffect(() => {
         async function carregarPerfil() {
             try {
-                await new Promise(resolve => setTimeout(resolve, 3000))
+                setCarregando(true)
+                setErro("")
                 const dados = await getPerfil()
-                await new Promise(resolve => setTimeout(resolve, 3000))
                 setNome(dados.nome ?? "")
                 setEmail(dados.email ?? "")
                 setTelefone(dados.telefone ?? "")
@@ -48,7 +48,7 @@ function Perfil() {
         }
 
         carregarPerfil()
-    }, [])
+    }, [tentativaCarregamento])
     function formatarTelefone(valor) {
         const digitos = valor.replace(/\D/g, "").slice(0, 11)
 
@@ -79,7 +79,6 @@ function Perfil() {
     function validarFormularioEmail() {
         const novosErros = {
             novoEmail: "",
-            senha: "",
         }
 
 
@@ -91,9 +90,6 @@ function Perfil() {
             novosErros.novoEmail = "Digite um e-mail válido."
         }
 
-        if (!senha.trim()) {
-            novosErros.senha = "Informe sua senha."
-        }
 
         setErrosEmail(novosErros)
 
@@ -115,8 +111,6 @@ function Perfil() {
                 telefone,
             })
 
-            await new Promise(resolve => setTimeout(resolve, 3000))
-
             const usuarioAtualizado = resposta.usuario ?? {}
 
             setNome(usuarioAtualizado.nome ?? nome)
@@ -124,7 +118,6 @@ function Perfil() {
             setTelefone(usuarioAtualizado.telefone ?? telefone)
 
             setNovoEmail("")
-            setSenha("")
 
             setMensagemEmail("E-mail atualizado com sucesso.")
         } catch (error) {
@@ -138,7 +131,6 @@ function Perfil() {
     function validarFormularioTelefone() {
         const novosErros = {
             novoTelefone: "",
-            senha: "",
         }
 
         const telefoneNormalizado = novoTelefone.replace(/\D/g, "")
@@ -153,9 +145,6 @@ function Perfil() {
                 "Digite um telefone com DDD e 10 ou 11 dígitos."
         }
 
-        if (!senha.trim()) {
-            novosErros.senha = "Informe sua senha."
-        }
 
         setErrosTelefone(novosErros)
 
@@ -171,15 +160,11 @@ function Perfil() {
         setSalvandoTelefone(true)
 
         try {
-            await new Promise(resolve => setTimeout(resolve, 3000))
-            
             const resposta = await atualizarPerfil({
                 nome,
                 email,
                 telefone: novoTelefone.trim(),
             })
-
-            await new Promise(resolve => setTimeout(resolve, 3000))
 
             const usuarioAtualizado = resposta.usuario ?? {}
 
@@ -188,7 +173,6 @@ function Perfil() {
             setTelefone(usuarioAtualizado.telefone ?? novoTelefone.trim())
 
             setNovoTelefone("")
-            setSenha("")
 
             setMensagemTelefone("Telefone atualizado com sucesso.")
         } catch (error) {
@@ -223,6 +207,20 @@ function Perfil() {
                         {erro}
                     </p>
                 )}
+                {erro && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setCarregando(true)
+                            setErro("")
+                            setTentativaCarregamento((atual) => atual + 1)
+                        }}
+                        disabled={carregando}
+                        className="mt-3 rounded-xl bg-[#780606] px-5 py-2 text-white transition hover:bg-[#660D0D] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {carregando ? "Carregando..." : "Tentar novamente"}
+                    </button>
+                )}
 
                 <div className="mt-8 flex flex-col gap-6">
 
@@ -238,8 +236,9 @@ function Perfil() {
 
                             <button
                                 type="button"
+                                disabled={carregando || Boolean(erro)}
                                 onClick={() => setModalEmailAberto(true)}
-                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13"
+                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Editar
                             </button>
@@ -258,8 +257,9 @@ function Perfil() {
 
                             <button
                                 type="button"
+                                disabled={carregando || Boolean(erro)}
                                 onClick={() => setModalTelefoneAberto(true)}
-                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13"
+                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Editar
                             </button>
@@ -284,7 +284,6 @@ function Perfil() {
                                 value={novoEmail}
                                 onChange={(e) => {
                                     setNovoEmail(e.target.value)
-
                                     setErrosEmail((errosAtuais) => ({
                                         ...errosAtuais,
                                         novoEmail: "",
@@ -307,35 +306,6 @@ function Perfil() {
                                     {errosEmail.novoEmail}
                                 </p>
                             )}
-                            <input
-                                type="password"
-                                placeholder="Digite sua senha"
-                                value={senha}
-                                onChange={(e) => {
-                                    setSenha(e.target.value)
-
-                                    setErrosEmail((errosAtuais) => ({
-                                        ...errosAtuais,
-                                        senha: "",
-                                    }))
-                                    setMensagemEmail("")
-                                }}
-                                aria-invalid={Boolean(errosEmail.senha)}
-                                aria-describedby={
-                                    errosEmail.senha ? "erro-senha-email" : undefined
-                                }
-                                className="font-plex rounded-xl bg-[#EDE6E6] px-4 py-3 text-[16px] font-normal text-black outline-none"
-                            />
-
-                            {errosEmail.senha && (
-                                <p
-                                    id="erro-senha-email"
-                                    role="alert"
-                                    className="font-inter text-sm text-red-400"
-                                >
-                                    {errosEmail.senha}
-                                </p>
-                            )}
                         </div>
                         {mensagemEmail && (
                             <p
@@ -351,10 +321,9 @@ function Perfil() {
                                 onClick={() => {
                                     setMensagemEmail("")
                                     setNovoEmail("")
-                                    setSenha("")
+
                                     setErrosEmail({
                                         novoEmail: "",
-                                        senha: "",
                                     })
                                     setModalEmailAberto(false)
                                 }}
@@ -418,39 +387,6 @@ function Perfil() {
                                     {errosTelefone.novoTelefone}
                                 </p>
                             )}
-
-                            <input
-                                type="password"
-                                value={senha}
-                                onChange={(e) => {
-                                    setSenha(e.target.value)
-
-                                    setErrosTelefone((errosAtuais) => ({
-                                        ...errosAtuais,
-                                        senha: "",
-                                    }))
-
-                                    setMensagemTelefone("")
-                                }}
-                                placeholder="Digite sua senha"
-                                aria-invalid={Boolean(errosTelefone.senha)}
-                                aria-describedby={
-                                    errosTelefone.senha
-                                        ? "erro-senha-telefone"
-                                        : undefined
-                                }
-                                className="font-plex rounded-xl bg-[#EDE6E6] px-4 py-3 text-[16px] font-normal text-black outline-none"
-                            />
-
-                            {errosTelefone.senha && (
-                                <p
-                                    id="erro-senha-telefone"
-                                    role="alert"
-                                    className="font-inter text-sm text-red-400"
-                                >
-                                    {errosTelefone.senha}
-                                </p>
-                            )}
                         </div>
                         {mensagemTelefone && (
                             <p
@@ -464,11 +400,9 @@ function Perfil() {
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setSenha("")
                                     setNovoTelefone("")
                                     setErrosTelefone({
                                         novoTelefone: "",
-                                        senha: "",
                                     })
                                     setMensagemTelefone("")
                                     setModalTelefoneAberto(false)
