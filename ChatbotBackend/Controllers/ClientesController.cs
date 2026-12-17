@@ -145,26 +145,5 @@ namespace ChatbotBackend.Controllers
             return NoContent();
         }
 
-        /// <summary>
-        /// Realiza a exclusão lógica de um cliente.
-        /// </summary>
-        [HttpDelete("{id}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> DeleteCliente(Guid id)
-        {
-            var cliente = await _context.Clientes
-                .FirstOrDefaultAsync(c => c.Id == id && !c.Excluido);
-
-            if (cliente == null)
-                return NotFound(new { Erro = "Cliente não encontrado." });
-
-            cliente.Excluido = true;
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
-        }
     }
 }
