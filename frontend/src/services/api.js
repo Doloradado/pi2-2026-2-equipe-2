@@ -1,6 +1,7 @@
 const API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Chatbot`;
 const AUTH_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Auth`;
 const SESSAO_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Sessao`;
+const CLIENTES_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Clientes`;
 
 function getHeaders(json = false) {
   const token = localStorage.getItem("token");
@@ -27,7 +28,6 @@ async function tratarResposta(response, mensagemErro) {
     catch {
       throw new Error(mensagemErro);
     }
-
     const errosValidacao = Object.values(
       dadosErro?.errors ?? {}
     )
@@ -36,12 +36,15 @@ async function tratarResposta(response, mensagemErro) {
 
     const mensagem =
       dadosErro?.mensagem ||
+      dadosErro?.erro ||
       errosValidacao.join(" ") ||
       mensagemErro;
 
     throw new Error(mensagem);
   }
-
+  if (response.status === 204) {
+    return null;
+  }
   return await response.json();
 }
 export async function fazerLogin(email, senha) {
@@ -165,6 +168,13 @@ export async function assumirAtendimento(sessaoId) {
     headers: getHeaders(),
   });
   return tratarResposta(response, "Erro ao assumir atendimento");
-
 }
 
+export async function excluirCliente(clienteId) {
+  const response = await fetch(`${CLIENTES_API_URL}/${clienteId}`, {
+    method: "DELETE",
+    headers: getHeaders(),
+  });
+
+  return tratarResposta(response, "Erro ao excluir cliente.");
+}
