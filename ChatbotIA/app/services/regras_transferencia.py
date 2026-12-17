@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from difflib import SequenceMatcher
 
 
 def normalizar(texto: str) -> str:
@@ -7,28 +8,77 @@ def normalizar(texto: str) -> str:
     texto = "".join(
         caractere for caractere in texto if unicodedata.category(caractere) != "Mn"
     )
+    texto = re.sub(r"[^\w\s]", " ", texto)
     return re.sub(r"\s+", " ", texto).strip()
 
 
-def identificar_transferencia_obrigatoria(mensagem: str) -> tuple[bool, str]:
-    texto = normalizar(mensagem)
-
-    solicitacao_humana = (
-        "falar com wilson",
-        "falar com o wilson",
-        "quero falar com wilson",
-        "quero falar com o wilson",
-        "falar com uma pessoa",
-        "falar com alguem",
-        "quero um atendente",
-        "atendimento humano",
-        "atendente humano",
-        "quero falar com uma pessoa",
+def identificar_solicitacao_humana(texto: str) -> bool:
+    padroes = (
+        r"\b(?:falar|conversar|chamar|contato)\b.{0,40}\b"
+        r"(?:com\s+)?(?:uma\s+)?"
+        r"(?:pessoa|alguem|atendente|humano|responsavel|equipe)\b",
+        r"\b(?:quero|gostaria|preciso|prefiro)\b.{0,40}\b"
+        r"(?:um\s+)?(?:atendente|pessoa|alguem|responsavel)\b",
+        r"\b(?:atendimento humano|atendente humano)\b",
     )
 
-    if any(termo in texto for termo in solicitacao_humana):
+    if any(re.search(padrao, texto) for padrao in padroes):
+        return True
+
+    palavras = texto.split()
+
+    menciona_wilson = any(
+        SequenceMatcher(None, palavra, "wilson").ratio() >= 0.80
+        for palavra in palavras
+        if 5 <= len(palavra) <= 8
+    )
+
+    menciona_contato = bool(re.search(r"\b(?:falar|conversar|chamar|contato)\b", texto))
+
+    return menciona_wilson and menciona_contato
+
+
+def identificar_questao_saude(texto: str) -> bool:
+    padroes_saude = (
+        # Lesões e machucados
+        r"\b(?:lesao|lesoes|lesionado|lesionada|machuquei|"
+        r"machucado|machucada|machucar)\b",
+        # Fraturas e outros problemas físicos
+        r"\b(?:fratura|fraturado|fraturada|quebrei|rompi|" r"rompimento)\b",
+        # Dores relatadas pelo cliente
+        r"\b(?:tenho|estou com|sinto|sentindo|sentir)\b" r".{0,25}\b(?:dor|dores)\b",
+        r"\b(?:dor|dores)\b.{0,25}\b" r"(?:no|na|nos|nas|em|durante)\b",
+        # Cirurgias e recuperação
+        r"\b(?:cirurgia|pos operatorio|pos operatoria|" r"recuperacao de cirurgia)\b",
+        # Condições de saúde
+        r"\b(?:diabetes|diabetico|diabetica|hipertensao|"
+        r"pressao alta|pressao baixa|cardiopatia|"
+        r"problema cardiaco|problemas cardiacos|"
+        r"asma|hernia|artrite|artrose|fibromialgia|"
+        r"osteoporose|epilepsia)\b",
+        # Problemas de saúde ou condições físicas específicas
+        r"\b(?:problema|condicao|doenca)\b.{0,30}\b"
+        r"(?:saude|joelho|coluna|lombar|ombro|quadril|"
+        r"tornozelo|punho|cotovelo)\b",
+    )
+
+    return any(re.search(padrao, texto) for padrao in padroes_saude)
+
+
+def identificar_transferencia_obrigatoria(
+    mensagem: str,
+) -> tuple[bool, str]:
+    texto = normalizar(mensagem)
+
+    # 1. Solicitação de atendimento humano
+    if identificar_solicitacao_humana(texto):
         return True, "Solicitação de atendimento humano"
 
+    # 2. Questões de saúde que exigem avaliação profissional
+    if identificar_questao_saude(texto):
+        return True, "Questão de saúde que exige avaliação profissional"
+
+    # 3. Cancelamentos, reembolsos e reclamações
     cancelamento_reembolso = (
         "cancelar",
         "cancelamento",
@@ -42,6 +92,7 @@ def identificar_transferencia_obrigatoria(mensagem: str) -> tuple[bool, str]:
     if any(termo in texto for termo in cancelamento_reembolso):
         return True, "Cancelamento, reembolso ou reclamação"
 
+    # 4. Descontos e negociações especiais
     negociacao_especial = (
         r"\bdesconto\b",
         r"\bcondicao especial\b",
@@ -63,6 +114,7 @@ def identificar_transferencia_obrigatoria(mensagem: str) -> tuple[bool, str]:
     if any(re.search(padrao, texto) for padrao in negociacao_especial):
         return True, "Negociação comercial não autorizada"
 
+    # 5. Recusa do plano trimestral e solicitação de alternativa
     recusa_trimestral_outra_opcao = (
         r"\bnao quero\b.{0,40}\btrimestral\b.{0,40}\b(?:tem|existe|outro|outra|alternativa)\b",
         r"\bnao aceito\b.{0,40}\btrimestral\b.{0,40}\b(?:tem|existe|outro|outra|alternativa)\b",
@@ -73,18 +125,20 @@ def identificar_transferencia_obrigatoria(mensagem: str) -> tuple[bool, str]:
     if any(re.search(padrao, texto) for padrao in recusa_trimestral_outra_opcao):
         return True, "Cliente recusou o plano trimestral e solicitou outra opção"
 
+    # 6. Solicitações sobre outras modalidades
     outros_planos = (
         r"\bsmart\s+mensal\b",
         r"\bplano\s+smart\b",
         r"\bsmart\b",
-        r"\bmensalidade\b",
-        r"\bplano\s+mensal\b",
-        r"\bmensal\b",
-        r"\bsemestral\b",
-        r"\banual\b",
+        r"\bmensalidade(?:s)?\b",
+        r"\bmens(?:al|ais)\b",
+        r"\ban(?:ual|uais)\b",
+        r"\bsemestra(?:l|is)\b",
         r"\b(?:plano\s+)?(?:de\s+)?(?:6|seis|12|doze)\s+meses\b",
         r"\boutro\s+plano\b",
+        r"\boutros\s+planos\b",
         r"\boutra\s+opcao\b",
+        r"\boutra\s+opcoes\b",
         r"\boutro\s+tipo\s+de\s+plano\b",
         r"\bplano\s+diferente\b",
         r"\boutro\s+pacote\b",
@@ -102,6 +156,7 @@ def identificar_transferencia_obrigatoria(mensagem: str) -> tuple[bool, str]:
     if any(re.search(padrao, texto) for padrao in outros_planos):
         return True, "Solicitação de informações sobre outra modalidade de plano"
 
+    # 7. Problemas de pagamento
     problema_pagamento = (
         "pagamento falhou",
         "pagamento deu erro",

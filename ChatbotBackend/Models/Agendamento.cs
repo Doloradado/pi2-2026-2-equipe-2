@@ -19,7 +19,7 @@ namespace ChatbotBackend.Models
 
         [Required]
         [MaxLength(30)]
-        public string Status { get; set; } = "AGENDADO"; // AGENDADO, REALIZADO, CANCELADO
+        public string Status { get; set; } = "AGENDADO";
 
         [MaxLength(500)]
         public string? Observacao { get; set; }

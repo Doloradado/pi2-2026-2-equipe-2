@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,7 +34,6 @@ namespace ChatbotBackend.Controllers
             _clienteService = clienteService;
             _sessaoService = sessaoService;
         }
-
         // =================================================================
         // --- ROTAS DE CLIENTES ---
         // =================================================================
@@ -41,8 +41,6 @@ namespace ChatbotBackend.Controllers
         /// <summary>
         /// Lista todos os clientes registados na base de dados.
         /// </summary>
-        /// <response code="200">Retorna a lista de clientes.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
         [HttpGet("clientes")]
         [Authorize]
         [ProducesResponseType(typeof(IEnumerable<Cliente>), StatusCodes.Status200OK)]
@@ -52,14 +50,9 @@ namespace ChatbotBackend.Controllers
             var clientes = await _clienteService.ObterTodosAsync();
             return Ok(clientes);
         }
-
         /// <summary>
         /// Obtém os detalhes de um cliente específico pelo seu ID.
         /// </summary>
-        /// <param name="id">ID do cliente.</param>
-        /// <response code="200">Retorna o cliente encontrado.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="404">Se o cliente não for encontrado.</response>
         [HttpGet("clientes/{id}")]
         [Authorize]
         [ProducesResponseType(typeof(Cliente), StatusCodes.Status200OK)]
@@ -71,13 +64,9 @@ namespace ChatbotBackend.Controllers
             if (cliente == null) return NotFound(new { mensagem = "Cliente não encontrado." });
             return Ok(cliente);
         }
-
         /// <summary>
         /// Regista um novo cliente no sistema.
         /// </summary>
-        /// <response code="201">Retorna o cliente recém-criado.</response>
-        /// <response code="400">Se houver algum erro de validação.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
         [HttpPost("clientes")]
         [Authorize]
         [ProducesResponseType(typeof(Cliente), StatusCodes.Status201Created)]
@@ -95,7 +84,6 @@ namespace ChatbotBackend.Controllers
                 return BadRequest(new { mensagem = ex.Message });
             }
         }
-
         // =================================================================
         // --- ROTAS DE SESSÕES E HISTÓRICO ---
         // =================================================================
@@ -103,8 +91,6 @@ namespace ChatbotBackend.Controllers
         /// <summary>
         /// Lista todas as sessões de atendimento.
         /// </summary>
-        /// <response code="200">Retorna a lista de sessões.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
         [HttpGet("sessoes")]
         [Authorize]
         [ProducesResponseType(typeof(IEnumerable<SessaoAtendimento>), StatusCodes.Status200OK)]
@@ -114,13 +100,9 @@ namespace ChatbotBackend.Controllers
             var sessoes = await _sessaoService.GetSessoesAsync();
             return Ok(sessoes);
         }
-
         /// <summary>
         /// Obtém o histórico completo de mensagens de uma sessão específica.
         /// </summary>
-        /// <param name="sessaoId">ID da sessão de atendimento.</param>
-        /// <response code="200">Retorna o histórico de mensagens da sessão.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
         [HttpGet("sessoes/{sessaoId}/mensagens")]
         [Authorize]
         [ProducesResponseType(typeof(IEnumerable<HistoricoMensagem>), StatusCodes.Status200OK)]
@@ -130,14 +112,9 @@ namespace ChatbotBackend.Controllers
             var mensagens = await _sessaoService.GetMensagensDaSessaoAsync(sessaoId);
             return Ok(mensagens);
         }
-
         /// <summary>
         /// Obtém os detalhes de uma sessão de atendimento pelo seu ID.
         /// </summary>
-        /// <param name="id">ID da sessão.</param>
-        /// <response code="200">Retorna a sessão encontrada.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="404">Se a sessão não for encontrada.</response>
         [HttpGet("sessoes/{id}")]
         [Authorize]
         [ProducesResponseType(typeof(SessaoAtendimento), StatusCodes.Status200OK)]
@@ -149,16 +126,9 @@ namespace ChatbotBackend.Controllers
             if (sessao == null) return NotFound(new { mensagem = "Sessão não encontrada." });
             return Ok(sessao);
         }
-
         /// <summary>
         /// Atualiza o status de uma sessão (ex: FINALIZADA).
         /// </summary>
-        /// <param name="id">ID da sessão.</param>
-        /// <param name="request">Novo status da sessão.</param>
-        /// <response code="200">Status atualizado com sucesso.</response>
-        /// <response code="400">Se o campo Status estiver vazio.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="404">Se a sessão não for encontrada.</response>
         [HttpPut("sessoes/{id}/status")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -175,15 +145,9 @@ namespace ChatbotBackend.Controllers
 
             return Ok(new { mensagem = "Status da sessão atualizado com sucesso." });
         }
-
         /// <summary>
         /// Remove permanentemente uma sessão do sistema. Apenas Administradores podem executar.
         /// </summary>
-        /// <param name="id">ID da sessão.</param>
-        /// <response code="200">Sessão removida com sucesso.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="403">Se o usuário não possuir perfil ADMIN.</response>
-        /// <response code="404">Se a sessão não for encontrada.</response>
         [HttpDelete("sessoes/{id}")]
         [Authorize(Roles = "ADMIN")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -197,15 +161,9 @@ namespace ChatbotBackend.Controllers
 
             return Ok(new { mensagem = "Sessão removida com sucesso." });
         }
-
         /// <summary>
         /// Remove permanentemente uma mensagem do histórico. Apenas Administradores podem executar.
         /// </summary>
-        /// <param name="id">ID da mensagem.</param>
-        /// <response code="200">Mensagem removida com sucesso.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="403">Se o usuário não possuir perfil ADMIN.</response>
-        /// <response code="404">Se a mensagem não for encontrada.</response>
         [HttpDelete("mensagens/{id}")]
         [Authorize(Roles = "ADMIN")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -219,7 +177,6 @@ namespace ChatbotBackend.Controllers
 
             return Ok(new { mensagem = "Mensagem removida com sucesso." });
         }
-
         // =================================================================
         // --- OUTRAS ROTAS ---
         // =================================================================
@@ -227,10 +184,6 @@ namespace ChatbotBackend.Controllers
         /// <summary>
         /// Inicia uma nova sessão de atendimento para um cliente.
         /// </summary>
-        /// <param name="clienteId">ID do cliente vinculado à sessão.</param>
-        /// <response code="201">Sessão criada com sucesso.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="404">Se o cliente não for encontrado.</response>
         [HttpPost("sessao")]
         [Authorize]
         [ProducesResponseType(typeof(SessaoAtendimento), StatusCodes.Status201Created)]
@@ -253,15 +206,9 @@ namespace ChatbotBackend.Controllers
 
             return CreatedAtAction(nameof(GetSessaoPorId), new { id = novaSessao.Id }, novaSessao);
         }
-
         /// <summary>
         /// Regista uma nova mensagem no histórico, aplicando as regras de negócio de sessão.
         /// </summary>
-        /// <param name="mensagem">Dados da mensagem a ser registada.</param>
-        /// <response code="200">Mensagem registada com sucesso.</response>
-        /// <response code="400">Dados da mensagem inválidos.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="404">Sessão ou cliente não encontrado.</response>
         [HttpPost("mensagem")]
         [Authorize]
         [ProducesResponseType(typeof(HistoricoMensagem), StatusCodes.Status200OK)]
@@ -284,15 +231,9 @@ namespace ChatbotBackend.Controllers
                 return BadRequest(new { mensagem = ex.Message });
             }
         }
-
         /// <summary>
         /// Envia uma mensagem para o modelo de Inteligência Artificial (Gemini) e obtém a resposta.
         /// </summary>
-        /// <param name="request">Texto da pergunta ou solicitação do usuário.</param>
-        /// <response code="200">Resposta gerada pela IA com sucesso.</response>
-        /// <response code="400">Campo mensagem vazio ou nulo.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="500">Falha na comunicação com a API do Gemini.</response>
         [HttpPost("enviar")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -317,7 +258,6 @@ namespace ChatbotBackend.Controllers
             }
         }
     }
-
     // =================================================================
     // CLASSES DE CONTRATO (DTOs)
     // =================================================================
@@ -329,7 +269,6 @@ namespace ChatbotBackend.Controllers
     {
         public string Mensagem { get; set; } = string.Empty;
     }
-
     /// <summary>
     /// Modelo de contrato para atualizar o status de uma sessão.
     /// </summary>

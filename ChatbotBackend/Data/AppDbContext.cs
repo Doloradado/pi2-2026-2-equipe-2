@@ -28,6 +28,7 @@ namespace ChatbotBackend.Data
                 entity.Property(e => e.TelefoneWhatsapp).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.Nome).HasMaxLength(100);
                 entity.Property(e => e.DataCadastro).HasDefaultValueSql("CURRENT_TIMESTAMP");
+                entity.Property(e => e.Excluido).HasDefaultValue(false).IsRequired();
             });
 
             modelBuilder.Entity<SessaoAtendimento>(entity =>

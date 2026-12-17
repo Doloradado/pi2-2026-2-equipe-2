@@ -114,6 +114,12 @@ namespace ChatbotBackend.Migrations
                         .HasColumnName("data_cadastro")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<bool>("Excluido")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("excluido");
+
                     b.Property<string>("Nome")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

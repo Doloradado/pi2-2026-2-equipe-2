@@ -24,14 +24,9 @@ namespace ChatbotBackend.Controllers
         {
             _context = context;
         }
-
         /// <summary>
         /// Autentica um administrador e gera um Token JWT.
         /// </summary>
-        /// <param name="request">Credenciais de acesso (e-mail e senha).</param>
-        /// <response code="200">Login realizado com sucesso e token JWT gerado.</response>
-        /// <response code="400">Dados de requisição inválidos.</response>
-        /// <response code="401">Usuário ou senha inválidos.</response>
         [HttpPost("login")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -82,7 +77,7 @@ namespace ChatbotBackend.Controllers
                 token = tokenHandler.WriteToken(token)
             });
         }
-
+        
         /// <summary>
         /// Obtém os dados do perfil do administrador autenticado.
         /// </summary>
@@ -107,7 +102,6 @@ namespace ChatbotBackend.Controllers
                 dataCriacao = admin.DataCriacao
             });
         }
-
         /// <summary>
         /// Atualiza os dados do perfil (nome, e-mail e telefone) do administrador autenticado.
         /// </summary>
@@ -178,7 +172,8 @@ namespace ChatbotBackend.Controllers
         [MaxLength(150, ErrorMessage = "O e-mail deve ter no máximo 150 caracteres.")]
         public string Email { get; set; } = string.Empty;
 
-        [MaxLength(20, ErrorMessage = "O telefone deve ter no máximo 20 caracteres.")]
-        public string? Telefone { get; set; }
+        [Required(ErrorMessage = "O telefone é obrigatório.")]
+[MaxLength(20, ErrorMessage = "O telefone deve ter no máximo 20 caracteres.")]
+public string Telefone { get; set; } = string.Empty;
     }
 }

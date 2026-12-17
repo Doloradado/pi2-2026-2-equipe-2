@@ -77,11 +77,9 @@ namespace ChatbotBackend.Services
 
             return mensagem;
         }
-
         // ====================================================================
         // NOVOS MÉTODOS - Complemento do CRUD de Sessões e Histórico
         // ====================================================================
-
         public async Task<SessaoResponseDTO?> GetSessaoPorIdAsync(Guid id)
         {
             var sessao = await _context.SessoesAtendimento.FindAsync(id);
