@@ -231,7 +231,7 @@ function Perfil() {
                     </button>
                 )}
 
-                <div className="mt-8 flex flex-col gap-6">
+                <div className="mt-8 flex w-full max-w-[1076px] flex-col gap-6">
 
                     <div className="rounded-3xl bg-[rgba(0,0,0,0.42)] p-6 pb-13">
                         <h2 className="font-plex text-[20px] font-semibold text-white">
@@ -247,7 +247,7 @@ function Perfil() {
                                 type="button"
                                 disabled={carregando || Boolean(erro)}
                                 onClick={() => setModalEmailAberto(true)}
-                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:-translate-y-2 md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Editar
                             </button>
@@ -268,7 +268,7 @@ function Perfil() {
                                 type="button"
                                 disabled={carregando || Boolean(erro)}
                                 onClick={() => setModalTelefoneAberto(true)}
-                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:-translate-y-2 md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Editar
                             </button>
@@ -280,7 +280,7 @@ function Perfil() {
 
             {modalEmailAberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
-                    <div className="w-full max-w-md rounded-2xl bg-[#353333] p-6 text-white">
+                    <div className="w-full max-w-md rounded-2xl bg-[#252121] p-6 text-white">
 
                         <h2 className="font-inter text-[24px] font-semibold">
                             Alterar email
@@ -304,7 +304,7 @@ function Perfil() {
                                 aria-describedby={
                                     errosEmail.novoEmail ? "erro-novo-email" : undefined
                                 }
-                                className="font-inter rounded-xl bg-[#EDE6E6] px-4 py-3 text-[16px] font-normal text-black outline-none"
+                                className="font-inter rounded-xl bg-[#EDE6E6]/20 px-4 py-3 text-[16px] font-normal text-white placeholder:text-gray-300 border border-white/20 outline-none"
                             />
 
                             {errosEmail.novoEmail && (
@@ -316,6 +316,7 @@ function Perfil() {
                                     {errosEmail.novoEmail}
                                 </p>
                             )}
+
                         </div>
                         {mensagemEmail && (
                             <p
@@ -360,7 +361,7 @@ function Perfil() {
 
             {modalTelefoneAberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
-                    <div className="w-full max-w-md rounded-2xl bg-[#353333] p-6 text-white">
+                    <div className="w-full max-w-md rounded-2xl bg-[#252121] p-6 text-white">
 
                         <h2 className="font-inter text-[24px] font-semibold">
                             Alterar telefone
@@ -387,7 +388,7 @@ function Perfil() {
                                         ? "erro-novo-telefone"
                                         : undefined
                                 }
-                                className="font-inter rounded-xl bg-[#EDE6E6] px-4 py-3 text-[16px] font-normal text-black outline-none"
+                                className="font-inter rounded-xl bg-[#EDE6E6]/20 px-4 py-3 text-[16px] font-normal text-white placeholder:text-gray-300 border border-white/20 outline-none"
                             />
 
                             {errosTelefone.novoTelefone && (
@@ -399,6 +400,7 @@ function Perfil() {
                                     {errosTelefone.novoTelefone}
                                 </p>
                             )}
+
                         </div>
                         {mensagemTelefone && (
                             <p

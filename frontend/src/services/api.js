@@ -44,6 +44,39 @@ async function tratarResposta(response, mensagemErro) {
 
   return await response.json();
 }
+export async function fazerLogin(email, senha) {
+  const response = await fetch(`${AUTH_API_URL}/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, senha }),
+  });
+
+  let dados = {};
+
+  try {
+    const corpo = await response.text();
+
+    if (corpo.trim()) {
+      dados = JSON.parse(corpo);
+    }
+  } catch {
+    dados = {};
+  }
+
+  if (!response.ok) {
+    const mensagemErro = response.status === 401
+      ? "Seu Email e/ou senha estão incorretas, tente novamente"
+      : dados?.mensagem ||
+      dados?.erro ||
+      "Não foi possível realizar o login.";
+
+    throw new Error(mensagemErro);
+  }
+
+  return dados;
+}
 
 export async function getClientes() {
   const response = await fetch(`${API_URL}/clientes`, {
@@ -134,3 +167,4 @@ export async function assumirAtendimento(sessaoId) {
   return tratarResposta(response, "Erro ao assumir atendimento");
 
 }
+

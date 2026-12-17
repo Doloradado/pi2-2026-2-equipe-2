@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="35" height="30" viewBox="0 0 35 30" xml:space="preserve">
+<desc>Created with Fabric.js 6.5.3</desc>
+<defs>
+</defs>
+<g transform="matrix(0.9375 0 0 0.9375 17.5 15)"  >
+<ellipse style="stroke: rgb(173,24,24); stroke-width: 2; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: none; fill-rule: nonzero; opacity: 1;"  cx="0" cy="0" rx="17.5" ry="15" />
+</g>
+<g transform="matrix(1 0 0 1 17.5 15)"  >
+<path style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(173,24,24); fill-rule: nonzero; opacity: 1;"  transform=" translate(-4.8863, -5.8182)" d="M 2.0568 0 L 4.8408 4.5511 L 4.9318 4.5511 L 7.7158 0 L 9.7499 0 L 6.1249 5.8182 L 9.7727 11.6364 L 7.7272 11.6364 L 4.9318 7.1477 L 4.8408 7.1477 L 2.0454 11.6364 L -0.0001 11.6364 L 3.7102 5.8182 L 0.0227 0 L 2.0568 0 Z" stroke-linecap="round" />
+</g>
+</svg>

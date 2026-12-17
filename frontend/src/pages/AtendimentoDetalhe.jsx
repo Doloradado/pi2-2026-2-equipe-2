@@ -8,6 +8,7 @@ import BaseBackButton from "../components/BaseBackButton";
 import {
   getMensagens,
   getSessaoPorId,
+  getClientePorId,
   assumirAtendimento as assumirAtendimentoApi
 }
   from "../services/api";
@@ -16,6 +17,7 @@ function AtendimentoDetalhe() {
   const { id } = useParams();
 
   const [conversa, setConversa] = useState([]);
+  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState("");
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [modalAberto, setModalAberto] = useState(false);
@@ -30,20 +32,40 @@ function AtendimentoDetalhe() {
   useEffect(() => {
     let ativo = true;
 
+    async function carregarTelefoneCliente(clienteId) {
+      try {
+        const cliente = await getClientePorId(clienteId);
+
+        if (ativo) {
+          setTelefoneWhatsapp(cliente?.telefoneWhatsapp ?? "");
+        }
+      } catch (error) {
+        console.error("Erro ao carregar telefone do cliente:", error);
+
+        if (ativo) {
+          setTelefoneWhatsapp("");
+        }
+      }
+    }
+
     async function carregarDados() {
       try {
         setCarregando(true);
         setErro("");
+        setTelefoneWhatsapp("");
 
         const [mensagens, sessao] = await Promise.all([
           getMensagens(id),
           getSessaoPorId(id),
         ]);
 
-        if (ativo) {
-          setConversa(Array.isArray(mensagens) ? mensagens : []);
-          setStatusAtendimento(sessao.statusAtendimento ?? "");
-        }
+        if (!ativo) return;
+
+        setConversa(Array.isArray(mensagens) ? mensagens : []);
+        setStatusAtendimento(sessao.statusAtendimento ?? "");
+
+        // A consulta do telefone não bloqueia o carregamento principal.
+        void carregarTelefoneCliente(sessao.clienteId);
       } catch (error) {
         if (ativo) {
           setErro(
@@ -80,6 +102,25 @@ function AtendimentoDetalhe() {
       hour: "2-digit",
       minute: "2-digit",
     });
+  }
+  function formatarTelefone(telefone) {
+    if (!telefone) return "Não informado";
+
+    let numeros = String(telefone).replace(/\D/g, "");
+
+    if (numeros.startsWith("55") && [12, 13].includes(numeros.length)) {
+      numeros = numeros.slice(2);
+    }
+
+    if (numeros.length === 11) {
+      return numeros.replace(/^(\d{2})(\d{5})(\d{4})$/, "($1) $2-$3");
+    }
+
+    if (numeros.length === 10) {
+      return numeros.replace(/^(\d{2})(\d{4})(\d{4})$/, "($1) $2-$3");
+    }
+
+    return telefone;
   }
   async function confirmarAssumirAtendimento() {
     try {
@@ -134,6 +175,11 @@ function AtendimentoDetalhe() {
 
           <p className="font-plex mt-1 text-gray-400">
             <span className="text-[20px] font-medium">Sessão: {id}</span>
+          </p>
+          <p className="font-plex mt-1 text-gray-400">
+            <span className="text-[20px] font-semibold text-white">
+              WhatsApp: {formatarTelefone(telefoneWhatsapp)}
+            </span>
           </p>
         </header>
 
@@ -291,6 +337,15 @@ function AtendimentoDetalhe() {
             </p>
 
             <div className="mt-6 flex justify-end gap-3">
+
+              <button
+                type="button"
+                onClick={confirmarAssumirAtendimento}
+                disabled={assumindo}
+                className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[18px] font-bold text-white hover:bg-[#780606] disabled:opacity-50">
+                {assumindo ? "Assumindo..." : "Assumir Atendimento"}
+              </button>
+
               <button
                 type="button"
                 onClick={fecharModalAssumirAtendimento}
@@ -298,14 +353,6 @@ function AtendimentoDetalhe() {
                 className="font-inter rounded-xl px-5 py-2 text-[20px] font-bold text-gray-300 hover:text-white"
               >
                 Cancelar
-              </button>
-
-              <button
-                type="button"
-                onClick={confirmarAssumirAtendimento}
-                disabled={assumindo}
-                className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[18px] font-bold text-white hover:bg-[#780606] disabled:opacity-50">
-                {assumindo ? "Assumindo..." : "Confirmar"}
               </button>
             </div>
           </div>
