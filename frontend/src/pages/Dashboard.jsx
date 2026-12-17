@@ -221,7 +221,15 @@ function Dashboard() {
             titulo="Clientes cadastrados"
           />
         </div>
-
+        <div className="mt-8 flex w-full justify-center px-4 sm:justify-end xl:px-37">
+          <button
+            type="button"
+            onClick={() => navigate("/conexao-whatsapp")}
+            className="rounded-lg bg-[#0B5616] px-6 py-3 font-semibold text-white transition hover:bg-[#094811]"
+          >
+            Conectar WhatsApp
+          </button>
+        </div>
         {carregando ? (
           <section className="mt-12 w-full px-4 sm:px-6 md:px-8 xl:px-50">
             <div className="mt-6 w-full h-50 flex flex-col items-center justify-center">

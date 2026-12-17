@@ -8,6 +8,8 @@ import Dashboard from "./pages/Dashboard";
 import Perfil from "./pages/Perfil";
 import EsqSenha from "./pages/Esq-Senha";
 
+import ConexaoWhatsApp from "./pages/ConexaoWhatsApp";
+
 function NotFound() {
   return <h1>Página não encontrada</h1>;
 }
@@ -23,6 +25,7 @@ function App() {
         <Route path="/atendimento/:id" element={<AtendimentoDetalhe />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/esqsenha" element={<EsqSenha />} />
+        <Route path="/conexao-whatsapp" element={<ConexaoWhatsApp />} />
       </Route>
 
       <Route path="/" element={<Navigate to="/login" replace />} />

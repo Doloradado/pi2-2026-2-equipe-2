@@ -2,6 +2,7 @@ const API_URL = `${window.location.protocol}//${window.location.hostname}:8080/a
 const AUTH_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Auth`;
 const SESSAO_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Sessao`;
 const CLIENTES_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Clientes`;
+const WHATSAPP_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/WhatsApp`;
 
 function getHeaders(json = false) {
   const token = localStorage.getItem("token");
@@ -224,5 +225,29 @@ export async function redefinirSenha(telefone, codigo, novaSenha) {
   return tratarResposta(
     response,
     "Não foi possível redefinir a senha.",
+  );
+}
+
+export async function getStatusConexaoWhatsApp() {
+  const response = await fetch(`${WHATSAPP_API_URL}/conexao/status`, {
+    headers: getHeaders(),
+    cache: "no-store",
+  });
+
+  return tratarResposta(
+    response,
+    "Não foi possível consultar o estado da conexão WhatsApp.",
+  );
+}
+
+export async function reiniciarConexaoWhatsApp() {
+  const response = await fetch(`${WHATSAPP_API_URL}/conexao/reiniciar`, {
+    method: "POST",
+    headers: getHeaders(),
+  });
+
+  return tratarResposta(
+    response,
+    "Não foi possível iniciar uma nova conexão WhatsApp.",
   );
 }
