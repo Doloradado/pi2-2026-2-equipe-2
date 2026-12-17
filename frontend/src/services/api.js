@@ -1,8 +1,13 @@
-const API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Chatbot`;
-const AUTH_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Auth`;
-const SESSAO_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Sessao`;
-const CLIENTES_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/Clientes`;
-const WHATSAPP_API_URL = `${window.location.protocol}//${window.location.hostname}:8080/api/WhatsApp`;
+const BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  `${window.location.protocol}//${window.location.hostname}:8080`
+).replace(/\/+$/, "");
+
+const API_URL = `${BASE_URL}/api/Chatbot`;
+const AUTH_API_URL = `${BASE_URL}/api/Auth`;
+const SESSAO_API_URL = `${BASE_URL}/api/Sessao`;
+const CLIENTES_API_URL = `${BASE_URL}/api/Clientes`;
+const WHATSAPP_API_URL = `${BASE_URL}/api/WhatsApp`;
 
 function getHeaders(json = false) {
   const token = localStorage.getItem("token");
