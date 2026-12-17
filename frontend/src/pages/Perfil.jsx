@@ -247,7 +247,7 @@ function Perfil() {
                                 type="button"
                                 disabled={carregando || Boolean(erro)}
                                 onClick={() => setModalEmailAberto(true)}
-                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13"
+                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:-translate-y-2 md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Editar
                             </button>
@@ -268,7 +268,7 @@ function Perfil() {
                                 type="button"
                                 disabled={carregando || Boolean(erro)}
                                 onClick={() => setModalTelefoneAberto(true)}
-                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:px-13"
+                                className="font-plex shrink-0 rounded-2xl bg-[#780606] px-6 py-1 text-[18px] font-semibold text-white transition hover:bg-[#660D0D] md:-translate-y-2 md:px-13 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Editar
                             </button>
