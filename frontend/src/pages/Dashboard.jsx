@@ -142,30 +142,6 @@ function Dashboard() {
     cliente.sessoes?.some((sessao) => sessao.status === "AGUARDANDO_RETORNO"),
   ).length;
 
-  const totalHoje = clientes.length;
-
-  function obterStatusCliente(cliente) {
-    const sessoes = cliente.sessoes ?? [];
-
-    if (sessoes.length === 0) {
-      return "NOVO";
-    }
-
-    if (sessoes.some((sessao) => sessao.status === "EM_ANDAMENTO")) {
-      return "EM ATENDIMENTO";
-    }
-
-    if (sessoes.some((sessao) => sessao.status === "AGUARDANDO_RETORNO")) {
-      return "AGUARDANDO RETORNO";
-    }
-
-    if (sessoes.every((sessao) => sessao.status === "FINALIZADA")) {
-      return "FINALIZADO";
-    }
-
-    return "NOVO";
-  }
-
   const totalClientes = clientes.length;
 
   return (
