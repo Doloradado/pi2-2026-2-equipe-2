@@ -11,7 +11,7 @@ namespace ChatbotBackend.Services
         Task<IEnumerable<SessaoResponseDTO>> GetSessoesAsync();
         Task<IEnumerable<MensagemResponseDTO>> GetMensagensDaSessaoAsync(Guid idSessao);
         Task<HistoricoMensagem> RegistrarMensagemAsync(HistoricoMensagem mensagem);
-
+        
         Task<SessaoResponseDTO?> GetSessaoPorIdAsync(Guid id);
         Task<bool> AtualizarStatusSessaoAsync(Guid id, string novoStatus);
         Task<bool> TransferirParaAtendimentoHumanoAsync(Guid id, string motivo, string resumo);

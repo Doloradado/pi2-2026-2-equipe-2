@@ -62,7 +62,9 @@ namespace ChatbotBackend.Controllers
             var sessoes = await _sessaoService.GetSessoesAsync();
             return Ok(sessoes);
         }
-
+        /// <summary>
+        /// Obtém os detalhes de uma sessão de atendimento específica pelo ID.
+        /// </summary>
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(SessaoResponseDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -75,7 +77,6 @@ namespace ChatbotBackend.Controllers
 
             return Ok(sessao);
         }
-
         /// <summary>
         /// Recupera o contexto completo de uma sessão para a ChatbotIA.
         /// </summary>

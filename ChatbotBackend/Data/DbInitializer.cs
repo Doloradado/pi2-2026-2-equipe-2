@@ -59,6 +59,7 @@ namespace ChatbotBackend.Data
             );
 
             context.Administradores.Add(adminMaster);
+            //Salva as alterações no PostgreSQL
             context.SaveChanges();
 
             Console.WriteLine("Administrador Master criado.");

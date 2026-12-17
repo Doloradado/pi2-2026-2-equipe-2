@@ -19,10 +19,6 @@ namespace ChatbotBackend.Models
         [Required]
         public string SenhaHash { get; set; } = string.Empty;
 
-        [Required]
-        [MaxLength(20)]
-        public string TipoUsuario { get; set; } = "ADMIN";
-
         [MaxLength(20)]
         public string? Telefone { get; set; }
 

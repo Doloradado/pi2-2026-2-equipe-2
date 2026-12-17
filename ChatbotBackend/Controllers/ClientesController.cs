@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,7 +34,16 @@ namespace ChatbotBackend.Controllers
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GetClientes()
         {
-            var clientes = await _clienteRepository.GetAllAsync();
+            var clientes = await _context.Clientes
+                .Where(c => !c.Excluido)
+                .Select(c => new ClienteResponseDTO
+                {
+                    Id = c.Id,
+                    TelefoneWhatsapp = c.TelefoneWhatsapp,
+                    Nome = c.Nome,
+                    DataCadastro = c.DataCadastro
+                })
+                .ToListAsync();
 
             var clientesDto = clientes.Select(c => new ClienteResponseDTO
             {
@@ -56,7 +66,9 @@ namespace ChatbotBackend.Controllers
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GetClienteByTelefone(string telefone)
         {
-            var cliente = await _clienteRepository.GetByTelefoneAsync(telefone);
+            var cliente = await _context.Clientes
+                .FirstOrDefaultAsync(c =>
+                    c.TelefoneWhatsapp == telefone && !c.Excluido);
 
             if (cliente == null)
                 return NotFound(new { Erro = "Cliente não encontrado com este telefone." });
@@ -86,10 +98,10 @@ namespace ChatbotBackend.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var clienteExistente =
-                await _clienteRepository.GetByTelefoneAsync(dto.TelefoneWhatsapp);
+            var clienteExiste = await _context.Clientes.AnyAsync(c =>
+                c.TelefoneWhatsapp == dto.TelefoneWhatsapp && !c.Excluido);
 
-            if (clienteExistente != null)
+            if (clienteExiste)
                 return Conflict(new { Erro = "Este telefone já está cadastrado." });
 
             var novoCliente = new Cliente
@@ -129,6 +141,28 @@ namespace ChatbotBackend.Controllers
             cliente.Excluido = true;
 
             await _clienteRepository.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        /// <summary>
+        /// Realiza a exclusão lógica de um cliente.
+        /// </summary>
+        [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> DeleteCliente(Guid id)
+        {
+            var cliente = await _context.Clientes
+                .FirstOrDefaultAsync(c => c.Id == id && !c.Excluido);
+
+            if (cliente == null)
+                return NotFound(new { Erro = "Cliente não encontrado." });
+
+            cliente.Excluido = true;
+
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }

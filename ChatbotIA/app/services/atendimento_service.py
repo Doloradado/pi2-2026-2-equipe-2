@@ -3,13 +3,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from uuid import UUID
 
-import requests
-
-from app.config import (
-    MAX_HISTORY_MESSAGES,
-    BACKEND_API_URL,
-    BACKEND_API_KEY,
-)
+from app.config import MAX_HISTORY_MESSAGES
 from app.services.conhecimento_service import ConhecimentoService
 from app.services.ollama_service import OllamaService
 from app.services.regras_transferencia import (
@@ -39,6 +33,27 @@ def identificar_saudacao(mensagem: str) -> bool:
     )
 
     return bool(re.fullmatch(padrao, texto))
+
+
+def identificar_pergunta_sobre_planos(mensagem: str) -> bool:
+    texto = normalizar_mensagem(mensagem)
+
+    padroes = [
+        r"\bquais (sao )?os planos\b",
+        r"\bquais planos\b",
+        r"\bque planos\b",
+        r"\btem outros planos\b",
+        r"\bexistem outros planos\b",
+        r"\bquais as modalidades\b",
+        r"\bquais modalidades\b",
+        r"\bquais opcoes de plano\b",
+        r"\bopcoes de planos\b",
+        r"\bme fale sobre os planos\b",
+        r"\bquero conhecer os planos\b",
+        r"\bquero saber sobre os planos\b",
+    ]
+
+    return any(re.search(padrao, texto) for padrao in padroes)
 
 
 @dataclass
@@ -136,6 +151,24 @@ class AtendimentoService:
                 sessao.resumo_persistido,
             )
 
+        if identificar_pergunta_sobre_planos(mensagem):
+            resposta = {
+                "resposta": (
+                    "Nosso principal plano é o trimestral, com duração de 3 meses, "
+                    "por R$ 349,90. Ele inclui 3 treinos personalizados e 1 plano "
+                    "alimentar, com possibilidade de parcelamento em até 12 vezes. "
+                    "Para conhecer as outras modalidades, Wilson ou um responsável "
+                    "da nossa equipe poderá orientar você. Vou sinalizar seu "
+                    "atendimento para essa continuidade."
+                ),
+                "transferencia_humana": True,
+                "motivo_transferencia": (
+                    "Solicitação de informações sobre outras modalidades de plano"
+                ),
+                "resumo_para_humano": self._criar_resumo_local(sessao.historico),
+            }
+
+        elif transferencia:
             resposta = {
                 "resposta": texto_resposta,
                 "transferencia_humana": True,
@@ -174,13 +207,81 @@ class AtendimentoService:
             }
 
         else:
-            # Todas as demais mensagens são processadas pelo Ollama.
-            # Isso permite que o modelo utilize o conhecimento oficial
-            # e o histórico para responder perguntas comerciais,
-            # preços, parcelamento e recursos dos planos.
-            conhecimento = self.conhecimento.obter_contexto(
-                mensagem,
-                sessao.historico[:-1],
+            try:
+                conhecimento = self.conhecimento.obter_contexto(
+                    mensagem,
+                    sessao.historico[:-1],
+                )
+
+                historico_modelo = [
+                    {
+                        "role": "system",
+                        "content": conhecimento,
+                    },
+                    *sessao.historico[-MAX_HISTORY_MESSAGES:],
+                ]
+
+                resposta = self.ollama.responder(historico_modelo)
+
+            except Exception:
+                sessao.historico.pop()
+                raise
+
+        elif identificar_saudacao(mensagem):
+            resposta = {
+                "resposta": (
+                    "Olá! Sou o assistente virtual automático do Método HOOK. "
+                    "Como posso ajudar você?"
+                ),
+                "transferencia_humana": False,
+                "motivo_transferencia": "",
+                "resumo_para_humano": "",
+            }
+
+        else:
+            resposta_deterministica = self._responder_consulta_comercial(mensagem)
+
+            if resposta_deterministica:
+                resposta = {
+                    "resposta": resposta_deterministica,
+                    "transferencia_humana": False,
+                    "motivo_transferencia": "",
+                    "resumo_para_humano": "",
+                }
+
+            else:
+                conhecimento = self.conhecimento.obter_contexto(
+                    mensagem,
+                    sessao.historico[:-1],
+                )
+
+                historico_modelo = [
+                    {
+                        "role": "system",
+                        "content": conhecimento,
+                    },
+                    *sessao.historico[-MAX_HISTORY_MESSAGES:],
+                ]
+
+                resposta = self.ollama.responder(historico_modelo)
+
+                if not isinstance(resposta, dict):
+                    raise RuntimeError(
+                        "A ChatbotIA retornou uma resposta em formato inválido."
+                    )
+
+        if not isinstance(resposta.get("resposta"), str):
+            raise RuntimeError("A ChatbotIA não retornou um texto de resposta válido.")
+
+        resposta["transferencia_humana"] = bool(
+            resposta.get("transferencia_humana", False)
+        )
+
+        if resposta["transferencia_humana"]:
+            motivo = (resposta.get("motivo_transferencia") or "").strip()
+
+            resposta["motivo_transferencia"] = (
+                motivo or "Necessidade de continuidade pela equipe"
             )
 
             if sessao.resumo_persistido:

@@ -51,206 +51,48 @@ class OllamaService:
             )
             resposta.raise_for_status()
 
-            return any(
-                item.get("name") == OLLAMA_MODEL
-                for item in resposta.json().get("models", [])
-            )
+            modelos = resposta.json().get("models", [])
+
+            return any(item.get("name") == OLLAMA_MODEL for item in modelos)
 
         except (requests.RequestException, ValueError):
             return False
 
     def responder(self, historico: list[dict]) -> dict:
-        if self._eh_pedido_de_resumo(historico):
-            return self._gerar_resumo(historico)
-
-        mensagens = [
-            item for item in historico if item.get("role") in ("user", "assistant")
-        ]
-
         contextos = [
             item["content"]
             for item in historico
             if item.get("role") == "system" and isinstance(item.get("content"), str)
         ]
 
-        contextos = self._filtrar_contextos_redundantes(
-            contextos,
-            PROMPT_SISTEMA,
-        )
-
-        instrucao = PROMPT_SISTEMA
-
-        if contextos:
-            instrucao += (
-                "\n\nINFORMAÇÕES DE REFERÊNCIA PARA ESTA CONVERSA:\n"
-                + "\n\n".join(contextos)
-                + "\n\nUtilize essas informações para fundamentar suas respostas. "
-                "Considere o histórico e a intenção do cliente. "
-                "Não invente informações comerciais."
-            )
-
-        try:
-            dados = self._consultar_ollama(
-                [
-                    {
-                        "role": "system",
-                        "content": instrucao,
-                    },
-                    *mensagens,
-                ],
-                FORMATO_RESPOSTA,
-                temperatura=0.45,
-            )
-
-            resposta = dados["resposta"]
-            transferencia = dados["transferencia_humana"]
-            motivo = dados["motivo_transferencia"]
-            resumo = dados["resumo_para_humano"]
-
-            if not isinstance(resposta, str) or not resposta.strip():
-                raise ValueError("A resposta está vazia ou inválida.")
-
-            if not isinstance(transferencia, bool):
-                raise ValueError("transferencia_humana deve ser booleano.")
-
-            if not isinstance(motivo, str) or not isinstance(resumo, str):
-                raise ValueError("Os campos de transferência devem ser strings.")
-
-            return {
-                "resposta": resposta.strip(),
-                "transferencia_humana": transferencia,
-                "motivo_transferencia": (motivo.strip() if transferencia else ""),
-                "resumo_para_humano": (resumo.strip() if transferencia else ""),
-            }
-
-        except (KeyError, TypeError, ValueError) as erro:
-            self._registrar_erro(
-                "RESPOSTA DO CHATBOT",
-                erro,
-            )
-
-            raise RespostaModeloError(
-                "O modelo retornou uma resposta fora do formato esperado."
-            ) from erro
-
-    @staticmethod
-    def _eh_pedido_de_resumo(historico: list[dict]) -> bool:
-        return any(
-            item.get("role") == "system"
-            and isinstance(item.get("content"), str)
-            and "Gere um resumo objetivo da conversa" in item["content"]
-            for item in historico
-        )
-
-    @staticmethod
-    def _filtrar_contextos_redundantes(
-        contextos: list[str],
-        prompt_sistema: str,
-    ) -> list[str]:
-        prompt = " ".join(prompt_sistema.casefold().split())
-
-        incluidos = set()
-        resultado = []
-
-        for contexto in contextos:
-            blocos = []
-
-            for bloco in contexto.split("\n\n"):
-                bloco = bloco.strip()
-                normalizado = " ".join(bloco.casefold().split())
-
-                if (
-                    normalizado
-                    and normalizado not in prompt
-                    and normalizado not in incluidos
-                ):
-                    blocos.append(bloco)
-                    incluidos.add(normalizado)
-
-            if blocos:
-                resultado.append("\n\n".join(blocos))
-
-        return resultado
-
-    def _gerar_resumo(self, historico: list[dict]) -> dict:
-        mensagens = [
+        mensagens_conversa = [
             item for item in historico if item.get("role") in ("user", "assistant")
         ]
 
-        instrucoes = [
-            item["content"]
-            for item in historico
-            if item.get("role") == "system" and isinstance(item.get("content"), str)
+        instrucao_sistema = PROMPT_SISTEMA
+
+        if contextos:
+            instrucao_sistema += (
+                "\n\nCONHECIMENTO OFICIAL RECUPERADO:\n"
+                + "\n\n".join(contextos)
+                + "\n\nUse essas informações como referência factual. "
+                "Não invente informações que não estejam disponíveis."
+            )
+
+        mensagens = [
+            {"role": "system", "content": instrucao_sistema},
+            *mensagens_conversa,
         ]
-
-        instrucao = (
-            "Gere um resumo factual e objetivo do atendimento para um "
-            "atendente humano. Priorize o que o cliente solicitou, suas "
-            "dúvidas, necessidades e decisões. Considere o contexto da "
-            "conversa. Não invente informações nem atribua ao cliente "
-            "algo dito somente pelo assistente."
-        )
-
-        if instrucoes:
-            instrucao += "\n\nORIENTAÇÕES DO ATENDIMENTO:\n" + "\n\n".join(instrucoes)
-
-        try:
-            dados = self._consultar_ollama(
-                [
-                    {
-                        "role": "system",
-                        "content": instrucao,
-                    },
-                    *mensagens,
-                ],
-                FORMATO_RESUMO,
-                temperatura=0.2,
-                limite_saida=256,
-            )
-
-            resumo = dados["resumo"]
-
-            if not isinstance(resumo, str) or not resumo.strip():
-                raise ValueError("O resumo está vazio ou inválido.")
-
-            return {
-                "resposta": "",
-                "transferencia_humana": True,
-                "motivo_transferencia": "",
-                "resumo_para_humano": resumo.strip(),
-            }
-
-        except (KeyError, TypeError, ValueError) as erro:
-            self._registrar_erro(
-                "GERAÇÃO DO RESUMO",
-                erro,
-            )
-
-            raise RespostaModeloError(
-                "O Ollama não conseguiu gerar um resumo válido."
-            ) from erro
-
-    @staticmethod
-    def _consultar_ollama(
-        mensagens: list[dict],
-        formato: dict,
-        temperatura: float,
-        limite_saida: int = 256,
-    ) -> dict:
 
         corpo = {
             "model": OLLAMA_MODEL,
             "messages": mensagens,
             "stream": False,
-            "format": formato,
+            "format": FORMATO_RESPOSTA,
             "options": {
-                "temperature": temperatura,
-                "top_p": 0.9,
-                "repeat_penalty": 1.08,
-                "num_ctx": 8192,
-                "num_predict": limite_saida,
+                "temperature": 0.3,
             },
-            "keep_alive": "30m",
+            "keep_alive": "10m",
         }
 
         inicio = time.perf_counter()
@@ -265,9 +107,8 @@ class OllamaService:
             resposta.raise_for_status()
 
         except requests.HTTPError as erro:
-            status = erro.response.status_code if erro.response else "desconhecido"
-
-            detalhe = erro.response.text if erro.response else str(erro)
+            status = erro.response.status_code
+            detalhe = erro.response.text
 
             raise OllamaIndisponivelError(
                 f"Ollama respondeu com HTTP {status}: {detalhe}"
@@ -292,14 +133,89 @@ class OllamaService:
             conteudo = dados_resposta["message"]["content"]
             dados = json.loads(conteudo)
 
-            if not isinstance(dados, dict):
-                raise ValueError("O conteúdo retornado não é um objeto JSON.")
+            texto = dados["resposta"]
+            transferencia = dados["transferencia_humana"]
+            motivo = dados["motivo_transferencia"]
+            resumo = dados["resumo_para_humano"]
 
-            return dados
+            if not isinstance(texto, str) or not texto.strip():
+                raise ValueError("A resposta veio vazia ou inválida.")
 
-        except (KeyError, TypeError, ValueError) as erro:
+            if not isinstance(transferencia, bool):
+                raise ValueError("O campo transferencia_humana não é booleano.")
+
+            if not isinstance(motivo, str):
+                raise ValueError("O campo motivo_transferencia não é uma string.")
+
+            if not isinstance(resumo, str):
+                raise ValueError("O campo resumo_para_humano não é uma string.")
+
+            texto = texto.strip()
+            motivo = motivo.strip()
+            resumo = resumo.strip()
+
+            if not transferencia:
+                motivo = ""
+                resumo = ""
+
+            # Métricas de processamento do Ollama
+            metricas = dados_resposta.get("eval_count", 0)
+            metricas_entrada = dados_resposta.get("prompt_eval_count", 0)
+
+            tempo_carregamento = dados_resposta.get("load_duration", 0)
+            tempo_entrada = dados_resposta.get("prompt_eval_duration", 0)
+            tempo_geracao = dados_resposta.get("eval_duration", 0)
+            tempo_ollama_total = dados_resposta.get("total_duration", 0)
+
+            # Tokens de entrada reaproveitados do cache, quando informado
+            tokens_cache = dados_resposta.get("prompt_eval_cached_count")
+
+            # Conversão de nanossegundos para segundos
+            carregamento_segundos = tempo_carregamento / 1_000_000_000
+            entrada_segundos = tempo_entrada / 1_000_000_000
+            geracao_segundos = tempo_geracao / 1_000_000_000
+            ollama_total_segundos = tempo_ollama_total / 1_000_000_000
+
+            # Velocidade de processamento
+            velocidade_entrada = (
+                metricas_entrada / entrada_segundos if entrada_segundos > 0 else 0
+            )
+
+            velocidade_geracao = (
+                metricas / geracao_segundos if geracao_segundos > 0 else 0
+            )
+
+            cache_formatado = (
+                str(tokens_cache) if tokens_cache is not None else "Não informado"
+            )
+
+            print(
+                f"\n[DESEMPENHO DO OLLAMA]"
+                f"\nTempo total da requisição: {tempo_total:.2f}s"
+                f"\nTempo total interno do Ollama: {ollama_total_segundos:.2f}s"
+                f"\nTempo de carregamento do modelo: {carregamento_segundos:.2f}s"
+                f"\nTempo de processamento da entrada: {entrada_segundos:.2f}s"
+                f"\nTempo de geração: {geracao_segundos:.2f}s"
+                f"\nTokens de entrada: {metricas_entrada}"
+                f"\nTokens reaproveitados do cache: {cache_formatado}"
+                f"\nTokens gerados: {metricas}"
+                f"\nVelocidade de processamento da entrada: {velocidade_entrada:.2f} tokens/s"
+                f"\nVelocidade de geração: {velocidade_geracao:.2f} tokens/s"
+                f"\n",
+                flush=True,
+            )
+
+            return {
+                "resposta": texto,
+                "transferencia_humana": transferencia,
+                "motivo_transferencia": motivo,
+                "resumo_para_humano": resumo,
+            }
+
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as erro:
             raise RespostaModeloError(
-                "O Ollama retornou conteúdo JSON inválido."
+                "O modelo retornou uma resposta fora do formato esperado. "
+                "Tente novamente."
             ) from erro
 
     @staticmethod

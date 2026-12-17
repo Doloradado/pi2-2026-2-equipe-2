@@ -31,7 +31,9 @@ namespace ChatbotBackend.Controllers
             _context = context;
             _configuration = configuration;
         }
-
+        /// <summary>
+        /// Autentica um administrador e gera um Token JWT.
+        /// </summary>
         [HttpPost("login")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -115,7 +117,7 @@ namespace ChatbotBackend.Controllers
                 tipoUsuario
             });
         }
-
+        
         /// <summary>
         /// Solicita um código de recuperação enviado pelo WhatsApp.
         /// </summary>
@@ -287,7 +289,6 @@ namespace ChatbotBackend.Controllers
                 mensagem = "Código validado com sucesso."
             });
         }
-
         /// <summary>
         /// Redefine a senha após validar o código de recuperação.
         /// </summary>
@@ -549,7 +550,8 @@ namespace ChatbotBackend.Controllers
         [MaxLength(150, ErrorMessage = "O e-mail deve ter no máximo 150 caracteres.")]
         public string Email { get; set; } = string.Empty;
 
-        [MaxLength(20, ErrorMessage = "O telefone deve ter no máximo 20 caracteres.")]
-        public string? Telefone { get; set; }
+        [Required(ErrorMessage = "O telefone é obrigatório.")]
+[MaxLength(20, ErrorMessage = "O telefone deve ter no máximo 20 caracteres.")]
+public string Telefone { get; set; } = string.Empty;
     }
 }
