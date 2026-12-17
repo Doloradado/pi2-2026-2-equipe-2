@@ -25,6 +25,7 @@ function AtendimentoDetalhe() {
   const [sucesso, setSucesso] = useState("");
   const [erroAssumir, setErroAssumir] = useState("");
 
+  const [tentativaCarregamento, setTentativaCarregamento] = useState(0);
 
   useEffect(() => {
     let ativo = true;
@@ -61,7 +62,7 @@ function AtendimentoDetalhe() {
     return () => {
       ativo = false;
     };
-  }, [id]);
+  }, [id, tentativaCarregamento]);
 
   function formatarData(data) {
     if (!data) return "";
@@ -87,15 +88,10 @@ function AtendimentoDetalhe() {
       setErro("");
       setSucesso("");
 
-      await new Promise(resolve => setTimeout(resolve, 3000));
-
       const resultado = await assumirAtendimentoApi(id);
 
       setStatusAtendimento(resultado.statusAtendimento);
       setModalAberto(false);
-
-      await new Promise(resolve => setTimeout(resolve, 3000));
-
       setSucesso(resultado.mensagem);
     } catch (error) {
       setErroAssumir(
@@ -106,6 +102,15 @@ function AtendimentoDetalhe() {
     }
   }
 
+  function abrirModalAssumirAtendimento() {
+    setErroAssumir("");
+    setModalAberto(true);
+  }
+
+  function fecharModalAssumirAtendimento() {
+    setErroAssumir("");
+    setModalAberto(false);
+  }
   if (carregando) {
     return (
       <main className="min-h-screen bg-[#252121] text-white">
@@ -136,6 +141,15 @@ function AtendimentoDetalhe() {
           <p className="mb-6 text-red-400" role="alert">
             {erro}
           </p>
+        )}
+        {erro && (
+          <button
+            type="button"
+            onClick={() => setTentativaCarregamento((atual) => atual + 1)}
+            className="mb-6 rounded-xl bg-[#780606] px-5 py-2 text-white transition hover:bg-[#660D0D]"
+          >
+            Tentar novamente
+          </button>
         )}
         {sucesso && (
           <p className="mb-6 text-green-400" role="status">
@@ -239,14 +253,22 @@ function AtendimentoDetalhe() {
             >
               Atendimento assumido
             </button>
-          ) : (
+          ) : statusAtendimento === "AGUARDANDO_HUMANO" ? (
             <button
               type="button"
-              onClick={() => setModalAberto(true)}
-              disabled={assumindo}
+              onClick={abrirModalAssumirAtendimento}
+              disabled={carregando || Boolean(erro) || assumindo}
               className="font-plex rounded-xl bg-[#AD1818] px-6 py-3 text-[20px] font-semibold text-white hover:bg-[#780606] disabled:opacity-50"
             >
               Assumir Atendimento
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="font-plex rounded-xl bg-gray-600 px-6 py-3 text-[20px] font-semibold text-white cursor-not-allowed"
+            >
+              Atendimento não disponível
             </button>
           )}
         </div>
@@ -271,7 +293,7 @@ function AtendimentoDetalhe() {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setModalAberto(false)}
+                onClick={fecharModalAssumirAtendimento}
                 disabled={assumindo}
                 className="font-inter rounded-xl px-5 py-2 text-[20px] font-bold text-gray-300 hover:text-white"
               >
