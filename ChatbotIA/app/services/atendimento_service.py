@@ -137,100 +137,47 @@ class AtendimentoService:
                 }
             )
 
-        # Verificar transferências obrigatórias antes de chamar o modelo.
+        # Transferências obrigatórias são tratadas antes de qualquer resposta automática.
         transferencia_obrigatoria, motivo_obrigatorio = (
             identificar_transferencia_obrigatoria(mensagem)
         )
 
         if transferencia_obrigatoria:
-            texto_resposta = self._mensagem_de_encaminhamento(motivo_obrigatorio)
-
-            resumo = self._gerar_resumo(
-                sessao.historico,
-                motivo_obrigatorio,
-                sessao.resumo_persistido,
-            )
-
-        if identificar_pergunta_sobre_planos(mensagem):
+            texto = self._mensagem_de_encaminhamento(motivo_obrigatorio)
             resposta = {
-                "resposta": (
-                    "Nosso principal plano é o trimestral, com duração de 3 meses, "
-                    "por R$ 349,90. Ele inclui 3 treinos personalizados e 1 plano "
-                    "alimentar, com possibilidade de parcelamento em até 12 vezes. "
-                    "Para conhecer as outras modalidades, Wilson ou um responsável "
-                    "da nossa equipe poderá orientar você. Vou sinalizar seu "
-                    "atendimento para essa continuidade."
-                ),
-                "transferencia_humana": True,
-                "motivo_transferencia": (
-                    "Solicitação de informações sobre outras modalidades de plano"
-                ),
-                "resumo_para_humano": self._criar_resumo_local(sessao.historico),
-            }
-
-        elif transferencia:
-            resposta = {
-                "resposta": texto_resposta,
+                "resposta": texto,
                 "transferencia_humana": True,
                 "motivo_transferencia": motivo_obrigatorio,
-                "resumo_para_humano": resumo,
+                "resumo_para_humano": self._gerar_resumo(
+                    sessao.historico,
+                    motivo_obrigatorio,
+                    sessao.resumo_persistido,
+                ),
             }
 
-            sessao.historico.append(
-                {
-                    "role": "assistant",
-                    "content": texto_resposta,
-                }
-            )
-
-            self._registrar_transferencia(
-                session_id,
-                sessao,
-                resposta,
-            )
-
-            return {
-                **resposta,
-                "status_atendimento": "AGUARDANDO_HUMANO",
-            }
-
-        # Saudações simples não precisam passar pelo modelo.
-        if identificar_saudacao(mensagem):
+        elif identificar_pergunta_sobre_planos(mensagem):
+            motivo = "Solicitação de informações sobre planos e modalidades"
             resposta = {
                 "resposta": (
-                    "Olá! Sou o assistente virtual do Atendimento Hook. "
-                    "Como posso ajudar você?"
+                    "O plano trimestral tem duração de 3 meses e custa R$ 349,90. "
+                    "Inclui 3 treinos personalizados e 1 plano alimentar, com "
+                    "possibilidade de parcelamento em até 12 vezes no cartão. "
+                    "Para confirmar os detalhes das demais modalidades, vou "
+                    "encaminhar sua conversa à equipe."
                 ),
-                "transferencia_humana": False,
-                "motivo_transferencia": "",
-                "resumo_para_humano": "",
+                "transferencia_humana": True,
+                "motivo_transferencia": motivo,
+                "resumo_para_humano": self._gerar_resumo(
+                    sessao.historico,
+                    motivo,
+                    sessao.resumo_persistido,
+                ),
             }
-
-        else:
-            try:
-                conhecimento = self.conhecimento.obter_contexto(
-                    mensagem,
-                    sessao.historico[:-1],
-                )
-
-                historico_modelo = [
-                    {
-                        "role": "system",
-                        "content": conhecimento,
-                    },
-                    *sessao.historico[-MAX_HISTORY_MESSAGES:],
-                ]
-
-                resposta = self.ollama.responder(historico_modelo)
-
-            except Exception:
-                sessao.historico.pop()
-                raise
 
         elif identificar_saudacao(mensagem):
             resposta = {
                 "resposta": (
-                    "Olá! Sou o assistente virtual automático do Método HOOK. "
+                    "Olá! Sou o assistente virtual do Atendimento Hook. "
                     "Como posso ajudar você?"
                 ),
                 "transferencia_humana": False,
@@ -248,12 +195,20 @@ class AtendimentoService:
                     "motivo_transferencia": "",
                     "resumo_para_humano": "",
                 }
-
             else:
                 conhecimento = self.conhecimento.obter_contexto(
                     mensagem,
                     sessao.historico[:-1],
                 )
+
+                if sessao.resumo_persistido:
+                    conhecimento += (
+                        "\n\nCONTEXTO ANTERIOR DO ATENDIMENTO:\n"
+                        + sessao.resumo_persistido
+                        + "\n\nConsidere essas informações como histórico "
+                        "já conhecido. Não as interprete como uma nova "
+                        "mensagem do cliente."
+                    )
 
                 historico_modelo = [
                     {
@@ -264,11 +219,6 @@ class AtendimentoService:
                 ]
 
                 resposta = self.ollama.responder(historico_modelo)
-
-                if not isinstance(resposta, dict):
-                    raise RuntimeError(
-                        "A ChatbotIA retornou uma resposta em formato inválido."
-                    )
 
         if not isinstance(resposta.get("resposta"), str):
             raise RuntimeError("A ChatbotIA não retornou um texto de resposta válido.")
