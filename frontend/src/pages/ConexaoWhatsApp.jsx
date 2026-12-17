@@ -84,6 +84,17 @@ function ConexaoWhatsApp() {
         };
     }, [conexao?.qrCode, conexao?.conectado]);
 
+    useEffect(() => {
+        if (!mensagemAcao) return;
+
+        const temporizador = window.setTimeout(() => {
+            setMensagemAcao("");
+        }, 5000);
+
+        return () => {
+            window.clearTimeout(temporizador);
+        };
+    }, [mensagemAcao]);
     const conectado =
         conexao?.conectado === true || conexao?.status === "CONECTADO";
 
