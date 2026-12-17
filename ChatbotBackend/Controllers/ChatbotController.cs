@@ -198,7 +198,7 @@ namespace ChatbotBackend.Controllers
         public async Task<IActionResult> CriarSessao([FromBody] Guid clienteId)
         {
             var clienteExiste = await _context.Clientes
-                .AnyAsync(c => c.Id == clienteId);
+                .AnyAsync(c => c.Id == clienteId && !c.Excluido);
 
             if (!clienteExiste)
                 return NotFound(new { mensagem = "Cliente não encontrado." });

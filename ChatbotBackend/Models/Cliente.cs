@@ -2,12 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using Microsoft.EntityFrameworkCore;
-
 namespace ChatbotBackend.Models
 {
     [Table("clientes")]
-    [Index(nameof(TelefoneWhatsapp), IsUnique = true)]
     public class Cliente
     {
         [Key]

@@ -150,7 +150,8 @@ namespace ChatbotBackend.Migrations
                     b.HasIndex("PlanoId");
 
                     b.HasIndex("TelefoneWhatsapp")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"excluido\" = false");
 
                     b.ToTable("clientes");
                 });

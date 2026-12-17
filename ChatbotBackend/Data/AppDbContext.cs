@@ -25,7 +25,9 @@ namespace ChatbotBackend.Data
             modelBuilder.Entity<Cliente>(entity =>
             {
                 entity.HasKey(e => e.Id);
-                entity.HasIndex(e => e.TelefoneWhatsapp).IsUnique();
+                entity.HasIndex(e => e.TelefoneWhatsapp)
+                    .IsUnique()
+                    .HasFilter("\"excluido\" = false");
                 entity.Property(e => e.TelefoneWhatsapp).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.Nome).HasMaxLength(100);
                 entity.Property(e => e.DataCadastro).HasDefaultValueSql("CURRENT_TIMESTAMP");
