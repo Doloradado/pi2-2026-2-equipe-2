@@ -60,6 +60,9 @@ services:
       API_PORT: 8000
       BACKEND_API_URL: http://api:8080
       BACKEND_API_KEY: ${CHATBOTIA_API_KEY:?Defina CHATBOTIA_API_KEY no arquivo .env}
+    depends_on:
+      api:
+        condition: service_started
     healthcheck:
       test:
         - CMD

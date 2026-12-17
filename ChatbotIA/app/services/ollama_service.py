@@ -23,14 +23,21 @@ FORMATO_RESPOSTA = {
     "additionalProperties": False,
 }
 
-FORMATO_RESUMO = {
-    "type": "object",
-    "properties": {
-        "resumo": {"type": "string"},
-    },
-    "required": ["resumo"],
-    "additionalProperties": False,
-}
+INSTRUCAO_ESTILO = """
+ESTILO DE RESPOSTA:
+
+- Utilize linguagem natural, simples e adequada ao WhatsApp.
+- Responda diretamente ao que o cliente perguntou.
+- Prefira respostas curtas, com até três frases.
+- Evite introduções longas, repetições e explicações desnecessárias.
+- Faça no máximo uma pergunta por mensagem.
+- Não repita informações que já estejam claras no histórico.
+- Use mais frases somente quando necessário para esclarecer uma dúvida,
+  apresentar opções ou transmitir informações comerciais importantes.
+- Em transferências humanas, mantenha o resumo e o motivo objetivos,
+  sem omitir informações necessárias para o atendente.
+- Nunca sacrifique a precisão das informações para encurtar uma resposta.
+""".strip()
 
 
 class OllamaIndisponivelError(Exception):
@@ -69,7 +76,7 @@ class OllamaService:
             item for item in historico if item.get("role") in ("user", "assistant")
         ]
 
-        instrucao_sistema = PROMPT_SISTEMA
+        instrucao_sistema = PROMPT_SISTEMA + "\n\n" + INSTRUCAO_ESTILO
 
         if contextos:
             instrucao_sistema += (
@@ -92,7 +99,7 @@ class OllamaService:
             "options": {
                 "temperature": 0.3,
             },
-            "keep_alive": "10m",
+            "keep_alive": -1,
         }
 
         inicio = time.perf_counter()
@@ -103,7 +110,6 @@ class OllamaService:
                 json=corpo,
                 timeout=OLLAMA_TIMEOUT_SECONDS,
             )
-
             resposta.raise_for_status()
 
         except requests.HTTPError as erro:
@@ -123,12 +129,6 @@ class OllamaService:
 
         try:
             dados_resposta = resposta.json()
-
-            # Registrar desempenho mesmo se o JSON gerado for inválido.
-            OllamaService._registrar_metricas(
-                dados_resposta,
-                tempo_total,
-            )
 
             conteudo = dados_resposta["message"]["content"]
             dados = json.loads(conteudo)
@@ -158,51 +158,12 @@ class OllamaService:
                 motivo = ""
                 resumo = ""
 
-            # Métricas de processamento do Ollama
-            metricas = dados_resposta.get("eval_count", 0)
-            metricas_entrada = dados_resposta.get("prompt_eval_count", 0)
+            if transferencia and (not motivo or not resumo):
+                raise ValueError("A transferência humana exige motivo e resumo.")
 
-            tempo_carregamento = dados_resposta.get("load_duration", 0)
-            tempo_entrada = dados_resposta.get("prompt_eval_duration", 0)
-            tempo_geracao = dados_resposta.get("eval_duration", 0)
-            tempo_ollama_total = dados_resposta.get("total_duration", 0)
-
-            # Tokens de entrada reaproveitados do cache, quando informado
-            tokens_cache = dados_resposta.get("prompt_eval_cached_count")
-
-            # Conversão de nanossegundos para segundos
-            carregamento_segundos = tempo_carregamento / 1_000_000_000
-            entrada_segundos = tempo_entrada / 1_000_000_000
-            geracao_segundos = tempo_geracao / 1_000_000_000
-            ollama_total_segundos = tempo_ollama_total / 1_000_000_000
-
-            # Velocidade de processamento
-            velocidade_entrada = (
-                metricas_entrada / entrada_segundos if entrada_segundos > 0 else 0
-            )
-
-            velocidade_geracao = (
-                metricas / geracao_segundos if geracao_segundos > 0 else 0
-            )
-
-            cache_formatado = (
-                str(tokens_cache) if tokens_cache is not None else "Não informado"
-            )
-
-            print(
-                f"\n[DESEMPENHO DO OLLAMA]"
-                f"\nTempo total da requisição: {tempo_total:.2f}s"
-                f"\nTempo total interno do Ollama: {ollama_total_segundos:.2f}s"
-                f"\nTempo de carregamento do modelo: {carregamento_segundos:.2f}s"
-                f"\nTempo de processamento da entrada: {entrada_segundos:.2f}s"
-                f"\nTempo de geração: {geracao_segundos:.2f}s"
-                f"\nTokens de entrada: {metricas_entrada}"
-                f"\nTokens reaproveitados do cache: {cache_formatado}"
-                f"\nTokens gerados: {metricas}"
-                f"\nVelocidade de processamento da entrada: {velocidade_entrada:.2f} tokens/s"
-                f"\nVelocidade de geração: {velocidade_geracao:.2f} tokens/s"
-                f"\n",
-                flush=True,
+            self._registrar_metricas(
+                dados_resposta,
+                tempo_total,
             )
 
             return {
@@ -212,7 +173,7 @@ class OllamaService:
                 "resumo_para_humano": resumo,
             }
 
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as erro:
+        except (KeyError, TypeError, ValueError, AttributeError) as erro:
             raise RespostaModeloError(
                 "O modelo retornou uma resposta fora do formato esperado. "
                 "Tente novamente."
@@ -223,34 +184,47 @@ class OllamaService:
         dados: dict,
         tempo_total: float,
     ) -> None:
+        entrada = dados.get("prompt_eval_count", 0) or 0
+        saida = dados.get("eval_count", 0) or 0
 
-        entrada = dados.get("prompt_eval_count", 0)
-        saida = dados.get("eval_count", 0)
+        cache_informado = dados.get("prompt_eval_cached_count") is not None
+        tokens_cache = dados.get("prompt_eval_cached_count", 0) or 0
 
+        tokens_cache = max(0, min(tokens_cache, entrada))
+        tokens_sem_cache = max(entrada - tokens_cache, 0)
+
+        tempo_carregamento = dados.get("load_duration", 0) / 1_000_000_000
         tempo_entrada = dados.get("prompt_eval_duration", 0) / 1_000_000_000
-
         tempo_saida = dados.get("eval_duration", 0) / 1_000_000_000
+        tempo_ollama = dados.get("total_duration", 0) / 1_000_000_000
 
-        velocidade_entrada = entrada / tempo_entrada if tempo_entrada else 0
-
+        velocidade_entrada = tokens_sem_cache / tempo_entrada if tempo_entrada else 0
         velocidade_saida = saida / tempo_saida if tempo_saida else 0
 
-        print(
-            f"[OLLAMA] {tempo_total:.2f}s | "
-            f"entrada: {entrada} tokens "
-            f"({velocidade_entrada:.2f} tokens/s) | "
-            f"geração: {saida} tokens "
-            f"({velocidade_saida:.2f} tokens/s)",
-            flush=True,
-        )
-
-    @staticmethod
-    def _registrar_erro(
-        etapa: str,
-        erro: Exception,
-    ) -> None:
+        if cache_informado:
+            percentual_cache = tokens_cache / entrada * 100 if entrada else 0
+            informacao_cache = (
+                f"Tokens reutilizados do cache: {tokens_cache}"
+                f"\nTokens processados sem cache: {tokens_sem_cache}"
+                f"\nReaproveitamento do cache: {percentual_cache:.2f}%"
+            )
+        else:
+            informacao_cache = (
+                "Tokens reutilizados do cache: métrica não informada pelo Ollama"
+            )
 
         print(
-            f"[ERRO OLLAMA] {etapa}: " f"{type(erro).__name__}: {erro}",
+            "\n[DESEMPENHO DO OLLAMA]"
+            f"\nTempo total da requisição: {tempo_total:.2f}s"
+            f"\nTempo interno do Ollama: {tempo_ollama:.2f}s"
+            f"\nCarregamento do modelo: {tempo_carregamento:.2f}s"
+            f"\nProcessamento da entrada: {tempo_entrada:.2f}s"
+            f"\nGeração da resposta: {tempo_saida:.2f}s"
+            f"\nTokens de entrada: {entrada}"
+            f"\n{informacao_cache}"
+            f"\nTokens gerados: {saida}"
+            f"\nVelocidade de processamento da entrada (sem cache): "
+            f"{velocidade_entrada:.2f} tokens/s"
+            f"\nVelocidade de geração: {velocidade_saida:.2f} tokens/s\n",
             flush=True,
         )
