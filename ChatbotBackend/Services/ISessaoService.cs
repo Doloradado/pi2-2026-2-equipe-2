@@ -14,6 +14,7 @@ namespace ChatbotBackend.Services
         
         Task<SessaoResponseDTO?> GetSessaoPorIdAsync(Guid id);
         Task<bool> AtualizarStatusSessaoAsync(Guid id, string novoStatus);
+        Task<bool> TransferirParaAtendimentoHumanoAsync(Guid id, string motivo, string resumo);
         Task<bool> DeletarSessaoAsync(Guid id);
         Task<bool> DeletarMensagemAsync(Guid id);
     }

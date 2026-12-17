@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AtendimentoDetalhe from "./pages/AtendimentoDetalhe";
 import Layout from "./layouts/Layout";
 import Login from "./pages/Login";
-import TesteComponentes from "./pages/TesteComponentes";
 import Dashboard from "./pages/Dashboard";
 import Perfil from "./pages/Perfil";
 import EsqSenha from "./pages/Esq-Senha";
@@ -16,7 +15,6 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/teste" element={<TesteComponentes />} />
 
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />

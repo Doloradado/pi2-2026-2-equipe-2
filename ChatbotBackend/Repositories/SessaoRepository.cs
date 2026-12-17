@@ -45,7 +45,7 @@ namespace ChatbotBackend.Repositories
         public async Task UpdateAsync(SessaoAtendimento sessao)
         {
             _context.SessoesAtendimento.Update(sessao);
-            await Task.CompletedTask;
+            await _context.SaveChangesAsync();
         }
 
         public async Task SaveChangesAsync()

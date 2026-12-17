@@ -1,3 +1,4 @@
+
 using Microsoft.EntityFrameworkCore;
 using ChatbotBackend.Models;
 
@@ -71,6 +72,10 @@ namespace ChatbotBackend.Data
                 entity.Property(e => e.Nome).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.Email).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.SenhaHash).IsRequired();
+                entity.Property(e => e.TipoUsuario)
+                      .IsRequired()
+                      .HasMaxLength(20)
+                      .HasDefaultValue("ADMIN");
                 entity.Property(e => e.Telefone).HasMaxLength(20).IsRequired(false);
                 entity.Property(e => e.DataCriacao).HasDefaultValueSql("CURRENT_TIMESTAMP");
             });

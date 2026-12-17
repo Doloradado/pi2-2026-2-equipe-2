@@ -89,8 +89,7 @@ def identificar_transferencia_obrigatoria(
         "reclamacao",
     )
 
-    if any(termo in texto for termo in cancelamento_reembolso):
-        return True, "Cancelamento, reembolso ou reclamação"
+    return _identificar_padrao(texto, padroes)
 
     # 4. Descontos e negociações especiais
     negociacao_especial = (
@@ -105,13 +104,55 @@ def identificar_transferencia_obrigatoria(
         r"\bbaixar (?:o )?(?:preco|valor)\b",
         r"\bdiminuir (?:o )?(?:preco|valor)\b",
         r"\breduzir (?:o )?(?:preco|valor)\b",
-        r"\bmelhorar (?:o |esse |esta |essa )?(?:preco|valor|condicao)\b",
-        r"\b(?:faz|fazer|consegue|pode|fecha|fechar)\s+(?:por|em)\s+(?:r\$)?\s*\d+",
-        r"\b(?:por|em)\s+r\$\s*\d+",
-        r"\bse eu pagar (?:a vista|hoje|agora).{0,50}\b(?:desconto|mais barato|baixar|diminuir|reduzir)\b",
+        r"\bmelhorar (?:o |esse |esta |essa )?" r"(?:preco|valor|condicao)\b",
+        r"\b(?:faz|fazer|consegue|pode|fecha|fechar)\b"
+        r".{0,20}\b(?:por|em)\s+(?:r\s+)?"
+        r"\d+(?:\s+\d{1,2})?\b",
+        r"\b(?:por|em)\s+r\s+\d+\b",
+        r"\bse eu pagar (?:a vista|hoje|agora)\b"
+        r".{0,50}\b(?:desconto|mais barato|baixar|"
+        r"diminuir|reduzir)\b",
     )
 
-    if any(re.search(padrao, texto) for padrao in negociacao_especial):
+    return _identificar_padrao(texto, padroes)
+
+
+def identificar_problema_pagamento(texto: str) -> bool:
+    padroes = (
+        r"\b(?:pagamento|pix|cartao)\b.{0,35}\b"
+        r"(?:falhou|deu erro|foi recusado|nao foi aprovado|"
+        r"nao caiu|nao foi confirmado)\b",
+        r"\b(?:falhou|deu erro|foi recusado|nao foi aprovado)\b"
+        r".{0,35}\b(?:pagamento|pix|cartao)\b",
+        r"\b(?:fui|estou sendo)\s+cobrad[oa]\s+" r"(?:duas|2)\s+vezes\b",
+        r"\bcobraram\s+(?:duas|2)\s+vezes\b",
+        r"\bcobranca indevida\b",
+        r"\bproblema (?:no|com o|com meu)\s+" r"(?:pagamento|pix|cartao)\b",
+        r"\b(?:pix|transferencia)\s+nao caiu\b",
+        r"\bcartao\s+(?:foi\s+)?(?:cobrado|debitado)\b",
+    )
+
+    return _identificar_padrao(texto, padroes)
+
+
+def identificar_transferencia_obrigatoria(
+    mensagem: str,
+) -> tuple[bool, str]:
+    texto = normalizar(mensagem)
+
+    if not texto:
+        return False, ""
+
+    if identificar_solicitacao_humana(texto):
+        return True, "Solicitação de atendimento humano"
+
+    if identificar_questao_saude(texto):
+        return True, "Questão de saúde que exige avaliação profissional"
+
+    if identificar_cancelamento_reembolso(texto):
+        return True, "Cancelamento, reembolso ou reclamação"
+
+    if identificar_negociacao(texto):
         return True, "Negociação comercial não autorizada"
 
     # 5. Recusa do plano trimestral e solicitação de alternativa
@@ -173,4 +214,6 @@ def identificar_transferencia_obrigatoria(
     if any(termo in texto for termo in problema_pagamento):
         return True, "Problema ou divergência de pagamento"
 
+    # Perguntas sobre modalidades, preços e condições comerciais
+    # não provocam transferência obrigatória por si só.
     return False, ""

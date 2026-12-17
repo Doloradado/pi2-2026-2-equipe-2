@@ -51,6 +51,16 @@ namespace ChatbotBackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int>("TentativasRecuperacao")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TipoUsuario")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("ADMIN");
+
                     b.Property<DateTime?>("TokenExpiracao")
                         .HasColumnType("timestamp with time zone");
 

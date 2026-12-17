@@ -1,3 +1,4 @@
+
 using ChatbotBackend.Data;
 using ChatbotBackend.Models;
 using Microsoft.EntityFrameworkCore;
@@ -15,18 +16,22 @@ namespace ChatbotBackend.Repositories
 
         public async Task<IEnumerable<Cliente>> GetAllAsync()
         {
-            return await _context.Clientes.ToListAsync();
+            return await _context.Clientes
+                .Where(c => !c.Excluido)
+                .ToListAsync();
         }
 
         public async Task<Cliente?> GetByIdAsync(Guid id)
         {
-            return await _context.Clientes.FindAsync(id);
+            return await _context.Clientes
+                .FirstOrDefaultAsync(c => c.Id == id && !c.Excluido);
         }
 
         public async Task<Cliente?> GetByTelefoneAsync(string telefone)
         {
             return await _context.Clientes
-                .FirstOrDefaultAsync(c => c.TelefoneWhatsapp == telefone);
+                .FirstOrDefaultAsync(c =>
+                    c.TelefoneWhatsapp == telefone && !c.Excluido);
         }
 
         public async Task AddAsync(Cliente cliente)

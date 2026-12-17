@@ -22,6 +22,12 @@ FORMATO_RESPOSTA = {
     ],
 }
 
+FORMATO_RESUMO = {
+    "type": "object",
+    "properties": {"resumo": {"type": "string"}},
+    "required": ["resumo"],
+}
+
 
 class OllamaIndisponivelError(Exception):
     pass
@@ -199,3 +205,30 @@ class OllamaService:
                 "O modelo retornou uma resposta fora do formato esperado. "
                 "Tente novamente."
             ) from erro
+
+        OllamaService._registrar_metricas(dados_resposta, tempo_total)
+        return dados
+
+    @staticmethod
+    def _registrar_metricas(dados: dict, tempo_total: float) -> None:
+        entrada = dados.get("prompt_eval_count", 0)
+        saida = dados.get("eval_count", 0)
+        tempo_entrada = dados.get("prompt_eval_duration", 0) / 1_000_000_000
+        tempo_saida = dados.get("eval_duration", 0) / 1_000_000_000
+        velocidade_entrada = entrada / tempo_entrada if tempo_entrada else 0
+        velocidade_saida = saida / tempo_saida if tempo_saida else 0
+
+        print(
+            f"[OLLAMA] {tempo_total:.2f}s | "
+            f"entrada: {entrada} tokens ({velocidade_entrada:.2f} tokens/s) | "
+            f"geração: {saida} tokens ({velocidade_saida:.2f} tokens/s)",
+            flush=True,
+        )
+
+    @staticmethod
+    def _registrar_erro(etapa: str, erro: Exception) -> None:
+        print(
+            f"[ERRO OLLAMA] {etapa}: {type(erro).__name__}: {erro}",
+            flush=True,
+        )
+''
