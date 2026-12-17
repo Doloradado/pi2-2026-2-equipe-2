@@ -28,7 +28,6 @@ async function tratarResposta(response, mensagemErro) {
     catch {
       throw new Error(mensagemErro);
     }
-
     const errosValidacao = Object.values(
       dadosErro?.errors ?? {}
     )
@@ -37,6 +36,7 @@ async function tratarResposta(response, mensagemErro) {
 
     const mensagem =
       dadosErro?.mensagem ||
+      dadosErro?.erro ||
       errosValidacao.join(" ") ||
       mensagemErro;
 
