@@ -124,7 +124,9 @@ function Perfil() {
             setMensagemEmail("E-mail atualizado com sucesso.")
         } catch (error) {
             setMensagemEmail(
-                error.message || "Erro ao atualizar e-mail."
+                error.message === "Erro ao atualizar perfil."
+                    ? "Erro ao atualizar e-mail."
+                    : error.message
             )
             setErroAoAtualizarEmail(true)
         } finally {
@@ -181,10 +183,11 @@ function Perfil() {
             setMensagemTelefone("Telefone atualizado com sucesso.")
         } catch (error) {
             setMensagemTelefone(
-                error.message || "Erro ao atualizar telefone."
+                error.message === "Erro ao atualizar perfil."
+                    ? "Erro ao atualizar telefone."
+                    : error.message
             )
             setErroAoAtualizarTelefone(true)
-
         } finally {
             setSalvandoTelefone(false)
         }
