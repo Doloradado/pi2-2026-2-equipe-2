@@ -41,6 +41,102 @@ def identificar_saudacao(mensagem: str) -> bool:
     return bool(re.fullmatch(padrao, texto))
 
 
+def identificar_aceite_encaminhamento(
+    mensagem: str,
+    historico: list[dict],
+) -> bool:
+    """
+    Reconhece o consentimento do cliente somente quando a última
+    mensagem do assistente ofereceu explicitamente encaminhamento.
+    """
+
+    texto = normalizar_mensagem(mensagem)
+
+    if not texto or not historico:
+        return False
+
+    ultima_mensagem = historico[-1]
+
+    if ultima_mensagem.get("role") != "assistant":
+        return False
+
+    ultima_resposta = normalizar_mensagem(ultima_mensagem.get("content", ""))
+
+    if not ultima_resposta:
+        return False
+
+    # A mensagem anterior precisa conter uma oferta explícita
+    # de encaminhamento para uma pessoa ou equipe.
+    termos_encaminhamento = (
+        "encaminhar",
+        "encaminhamento",
+        "passar para a equipe",
+        "transferir para a equipe",
+        "falar com a equipe",
+        "falar com uma pessoa",
+        "atendimento humano",
+        "atendente",
+        "wilson",
+    )
+
+    if not any(termo in ultima_resposta for termo in termos_encaminhamento):
+        return False
+
+    # Também precisa existir uma oferta ou pergunta de consentimento.
+    termos_oferta = (
+        "posso",
+        "gostaria",
+        "deseja",
+        "quer",
+        "se quiser",
+        "caso queira",
+        "podemos",
+    )
+
+    if not any(termo in ultima_resposta for termo in termos_oferta):
+        return False
+
+    # Respostas afirmativas aceitas.
+    respostas_afirmativas = {
+        "sim",
+        "sim pode",
+        "sim por favor",
+        "pode",
+        "pode encaminhar",
+        "pode me encaminhar",
+        "pode encaminhar sim",
+        "pode ser",
+        "claro",
+        "claro que sim",
+        "quero",
+        "quero sim",
+        "quero falar",
+        "quero falar com a equipe",
+        "quero falar com uma pessoa",
+        "por favor",
+        "pode passar",
+        "pode passar para a equipe",
+        "aceito",
+        "está bem",
+        "tudo bem",
+        "ok",
+        "okay",
+    }
+
+    if texto in respostas_afirmativas:
+        return True
+
+    # Variações afirmativas que mantêm o sentido de consentimento.
+    padroes_afirmativos = (
+        r"^(?:sim|claro|ok|okay|pode ser|aceito)"
+        r"(?:\s+(?:pode|sim|por favor|encaminhar|me encaminhar))*$",
+        r"^(?:pode|quero)"
+        r"(?:\s+(?:sim|por favor|me encaminhar|encaminhar|passar))*$",
+    )
+
+    return any(re.fullmatch(padrao, texto) for padrao in padroes_afirmativos)
+
+
 @dataclass
 class SessaoLocal:
     historico: list[dict] = field(default_factory=list)
@@ -122,7 +218,8 @@ class AtendimentoService:
                 }
             )
 
-        # Verificar transferências obrigatórias antes de chamar o modelo.
+        # Transferências obrigatórias são decididas pelo código,
+        # nunca exclusivamente pelo modelo de linguagem.
         transferencia_obrigatoria, motivo_obrigatorio = (
             identificar_transferencia_obrigatoria(mensagem)
         )
@@ -161,6 +258,50 @@ class AtendimentoService:
                 "status_atendimento": "AGUARDANDO_HUMANO",
             }
 
+        # Reconhecer o aceite contextual de encaminhamento.
+        # O histórico é consultado sem a mensagem atual do cliente.
+        if identificar_aceite_encaminhamento(
+            mensagem,
+            sessao.historico[:-1],
+        ):
+            motivo = "Aceite de encaminhamento para atendimento humano"
+
+            texto_resposta = (
+                "Perfeito! Vou encaminhar sua conversa para a equipe "
+                "dar continuidade ao atendimento."
+            )
+
+            resumo = self._gerar_resumo(
+                sessao.historico,
+                motivo,
+                sessao.resumo_persistido,
+            )
+
+            resposta = {
+                "resposta": texto_resposta,
+                "transferencia_humana": True,
+                "motivo_transferencia": motivo,
+                "resumo_para_humano": resumo,
+            }
+
+            sessao.historico.append(
+                {
+                    "role": "assistant",
+                    "content": texto_resposta,
+                }
+            )
+
+            self._registrar_transferencia(
+                session_id,
+                sessao,
+                resposta,
+            )
+
+            return {
+                **resposta,
+                "status_atendimento": "AGUARDANDO_HUMANO",
+            }
+
         # Saudações simples não precisam passar pelo modelo.
         if identificar_saudacao(mensagem):
             resposta = {
@@ -174,10 +315,6 @@ class AtendimentoService:
             }
 
         else:
-            # Todas as demais mensagens são processadas pelo Ollama.
-            # Isso permite que o modelo utilize o conhecimento oficial
-            # e o histórico para responder perguntas comerciais,
-            # preços, parcelamento e recursos dos planos.
             conhecimento = self.conhecimento.obter_contexto(
                 mensagem,
                 sessao.historico[:-1],
@@ -220,49 +357,16 @@ class AtendimentoService:
                 "O indicador de transferência retornado pelo modelo é inválido."
             )
 
-        motivo_modelo = resposta.get(
-            "motivo_transferencia",
-            "",
-        )
+        # O modelo pode sugerir uma transferência, mas não pode
+        # executá-la. As transferências obrigatórias e os aceites
+        # contextuais já foram verificados deterministicamente.
+        transferencia = False
 
-        resumo_modelo = resposta.get(
-            "resumo_para_humano",
-            "",
-        )
+        if not texto_resposta.strip():
+            raise RuntimeError("O modelo retornou uma resposta vazia.")
 
-        if not isinstance(motivo_modelo, str):
-            motivo_modelo = ""
-
-        if not isinstance(resumo_modelo, str):
-            resumo_modelo = ""
-
-        transferencia = transferencia_modelo
-
-        if transferencia:
-            motivo = motivo_modelo.strip() or "Necessidade de continuidade pela equipe"
-
-            resumo = resumo_modelo.strip()
-
-            # Gerar o resumo localmente caso o modelo não forneça um.
-            if not resumo:
-                resumo = self._gerar_resumo(
-                    sessao.historico,
-                    motivo,
-                    sessao.resumo_persistido,
-                )
-
-            if not texto_resposta.strip():
-                texto_resposta = self._mensagem_de_encaminhamento(motivo)
-
-            resposta["motivo_transferencia"] = motivo
-            resposta["resumo_para_humano"] = resumo
-
-        else:
-            if not texto_resposta.strip():
-                raise RuntimeError("O modelo retornou uma resposta vazia.")
-
-            resposta["motivo_transferencia"] = ""
-            resposta["resumo_para_humano"] = ""
+        resposta["motivo_transferencia"] = ""
+        resposta["resumo_para_humano"] = ""
 
         resposta["resposta"] = texto_resposta.strip()
         resposta["transferencia_humana"] = transferencia
@@ -275,18 +379,9 @@ class AtendimentoService:
             }
         )
 
-        if transferencia:
-            self._registrar_transferencia(
-                session_id,
-                sessao,
-                resposta,
-            )
-
         return {
             **resposta,
-            "status_atendimento": (
-                "AGUARDANDO_HUMANO" if sessao.aguardando_humano else "BOT"
-            ),
+            "status_atendimento": "BOT",
         }
 
     @staticmethod

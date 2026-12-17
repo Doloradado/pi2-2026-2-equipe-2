@@ -98,6 +98,9 @@ class OllamaService:
             "format": FORMATO_RESPOSTA,
             "options": {
                 "temperature": 0.3,
+                "num_predict": 512,
+                "repeat_penalty": 1.1,
+                "repeat_last_n": 64,
             },
             "keep_alive": -1,
         }
@@ -126,12 +129,29 @@ class OllamaService:
             ) from erro
 
         tempo_total = time.perf_counter() - inicio
+        dados_resposta = None
+        conteudo = ""
 
         try:
             dados_resposta = resposta.json()
 
-            conteudo = dados_resposta["message"]["content"]
+            if not isinstance(dados_resposta, dict):
+                raise ValueError("O Ollama não retornou um objeto JSON.")
+
+            self._registrar_metricas(
+                dados_resposta,
+                tempo_total,
+            )
+
+            conteudo = dados_resposta.get("message", {}).get("content", "")
+
+            if not isinstance(conteudo, str) or not conteudo.strip():
+                raise ValueError("O conteúdo retornado pelo modelo está vazio.")
+
             dados = json.loads(conteudo)
+
+            if not isinstance(dados, dict):
+                raise ValueError("A resposta do modelo não é um objeto JSON.")
 
             texto = dados["resposta"]
             transferencia = dados["transferencia_humana"]
@@ -161,11 +181,6 @@ class OllamaService:
             if transferencia and (not motivo or not resumo):
                 raise ValueError("A transferência humana exige motivo e resumo.")
 
-            self._registrar_metricas(
-                dados_resposta,
-                tempo_total,
-            )
-
             return {
                 "resposta": texto,
                 "transferencia_humana": transferencia,
@@ -174,6 +189,25 @@ class OllamaService:
             }
 
         except (KeyError, TypeError, ValueError, AttributeError) as erro:
+            tamanho_conteudo = len(conteudo) if isinstance(conteudo, str) else 0
+
+            tokens_gerados = (
+                dados_resposta.get("eval_count", 0)
+                if isinstance(dados_resposta, dict)
+                else 0
+            )
+
+            print(
+                "\n[ERRO DE FORMATO DO OLLAMA]"
+                f"\nTipo: {type(erro).__name__}"
+                f"\nCausa: {erro}"
+                f"\nCaracteres recebidos: {tamanho_conteudo}"
+                f"\nTokens gerados: {tokens_gerados}"
+                f"\nResposta encerrada: "
+                f"{dados_resposta.get('done_reason', 'não informado') if isinstance(dados_resposta, dict) else 'indisponível'}\n",
+                flush=True,
+            )
+
             raise RespostaModeloError(
                 "O modelo retornou uma resposta fora do formato esperado. "
                 "Tente novamente."
