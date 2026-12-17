@@ -32,23 +32,40 @@ function AtendimentoDetalhe() {
   useEffect(() => {
     let ativo = true;
 
+    async function carregarTelefoneCliente(clienteId) {
+      try {
+        const cliente = await getClientePorId(clienteId);
+
+        if (ativo) {
+          setTelefoneWhatsapp(cliente?.telefoneWhatsapp ?? "");
+        }
+      } catch (error) {
+        console.error("Erro ao carregar telefone do cliente:", error);
+
+        if (ativo) {
+          setTelefoneWhatsapp("");
+        }
+      }
+    }
+
     async function carregarDados() {
       try {
         setCarregando(true);
         setErro("");
+        setTelefoneWhatsapp("");
 
         const [mensagens, sessao] = await Promise.all([
           getMensagens(id),
           getSessaoPorId(id),
         ]);
 
-        const cliente = await getClientePorId(sessao.clienteId);
+        if (!ativo) return;
 
-        if (ativo) {
-          setConversa(Array.isArray(mensagens) ? mensagens : []);
-          setStatusAtendimento(sessao.statusAtendimento ?? "");
-          setTelefoneWhatsapp(cliente.telefoneWhatsapp ?? "");
-        }
+        setConversa(Array.isArray(mensagens) ? mensagens : []);
+        setStatusAtendimento(sessao.statusAtendimento ?? "");
+
+        // A consulta do telefone não bloqueia o carregamento principal.
+        void carregarTelefoneCliente(sessao.clienteId);
       } catch (error) {
         if (ativo) {
           setErro(

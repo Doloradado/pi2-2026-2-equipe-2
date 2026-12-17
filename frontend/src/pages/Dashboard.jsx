@@ -176,7 +176,7 @@ function Dashboard() {
           <section className="mt-12 w-full px-4 sm:px-6 md:px-8 xl:px-50">
             <div className="mt-6 w-full h-50 flex flex-col items-center justify-center">
               <h1 className="text-white font-semibold text-[30px]">
-                Erro ao carregar sessão
+                Erro ao carregar clientes
               </h1>
 
               <p className="text-white mt-4 text-center">

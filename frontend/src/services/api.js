@@ -53,12 +53,24 @@ export async function fazerLogin(email, senha) {
     body: JSON.stringify({ email, senha }),
   });
 
-  const dados = await response.json();
+  let dados = {};
+
+  try {
+    const corpo = await response.text();
+
+    if (corpo.trim()) {
+      dados = JSON.parse(corpo);
+    }
+  } catch {
+    dados = {};
+  }
 
   if (!response.ok) {
     const mensagemErro = response.status === 401
       ? "Seu Email e/ou senha estão incorretas, tente novamente"
-      : dados.mensagem || "Não foi possível realizar o login.";
+      : dados?.mensagem ||
+      dados?.erro ||
+      "Não foi possível realizar o login.";
 
     throw new Error(mensagemErro);
   }
