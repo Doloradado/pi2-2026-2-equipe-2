@@ -558,7 +558,8 @@ const servidor = createServer(async (req, res) => {
         return responder(res, 503, "WhatsApp não está conectado.");
       }
 
-      const jid = `${telefoneNormalizado}@s.whatsapp.net`;
+      const telefoneComDDI = `55${telefoneNormalizado}`;
+      const jid = `${telefoneComDDI}@s.whatsapp.net`;
 
       await socketWhatsApp.sendMessage(jid, {
         text: `Seu código de recuperação de senha é: ${codigo}\n\nEste código expira em 5 minutos. Não compartilhe com ninguém.`,
