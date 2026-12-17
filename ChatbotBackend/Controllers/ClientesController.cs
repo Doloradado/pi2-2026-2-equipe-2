@@ -5,69 +5,91 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ChatbotBackend.Data;
 using ChatbotBackend.DTOs;
 using ChatbotBackend.Models;
+using ChatbotBackend.Repositories;
 
 namespace ChatbotBackend.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = "ADMIN")]
     [Produces("application/json")]
     public class ClientesController : ControllerBase
     {
-        private readonly AppDbContext _context;
+        private readonly IClienteRepository _clienteRepository;
 
-        public ClientesController(AppDbContext context)
+        public ClientesController(IClienteRepository clienteRepository)
         {
-            _context = context;
+            _clienteRepository = clienteRepository;
         }
 
         /// <summary>
-        /// Lista todos os clientes cadastrados no formato DTO.
+        /// Lista todos os clientes ativos cadastrados no formato DTO.
         /// </summary>
-        /// <response code="200">Retorna a lista de clientes.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<ClienteResponseDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GetClientes()
         {
-            var clientes = await _context.Clientes
-                .Select(c => new ClienteResponseDTO
-                {
-                    Id = c.Id,
-                    TelefoneWhatsapp = c.TelefoneWhatsapp,
-                    Nome = c.Nome,
-                    DataCadastro = c.DataCadastro
-                })
-                .ToListAsync();
+            var clientes = await _clienteRepository.GetAllAsync();
 
-            return Ok(clientes);
+            var clientesDto = clientes.Select(c => new ClienteResponseDTO
+            {
+                Id = c.Id,
+                TelefoneWhatsapp = c.TelefoneWhatsapp,
+                Nome = c.Nome,
+                DataCadastro = c.DataCadastro
+            }).ToList();
+
+            return Ok(clientesDto);
+        }
+
+        /// <summary>
+        /// Busca um cliente ativo pelo número de telefone do WhatsApp.
+        /// </summary>
+        [HttpGet("telefone/{telefone}")]
+        [ProducesResponseType(typeof(ClienteResponseDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetClienteByTelefone(string telefone)
+        {
+            var cliente = await _clienteRepository.GetByTelefoneAsync(telefone);
+
+            if (cliente == null)
+                return NotFound(new { Erro = "Cliente não encontrado com este telefone." });
+
+            var clienteDto = new ClienteResponseDTO
+            {
+                Id = cliente.Id,
+                TelefoneWhatsapp = cliente.TelefoneWhatsapp,
+                Nome = cliente.Nome,
+                DataCadastro = cliente.DataCadastro
+            };
+
+            return Ok(clienteDto);
         }
 
         /// <summary>
         /// Cadastra um novo cliente validando duplicidade de telefone WhatsApp.
         /// </summary>
-        /// <param name="dto">Dados para criação do cliente.</param>
-        /// <response code="201">Cliente cadastrado com sucesso.</response>
-        /// <response code="400">Dados inválidos na requisição.</response>
-        /// <response code="401">Se não estiver autenticado.</response>
-        /// <response code="409">Telefone WhatsApp já cadastrado.</response>
         [HttpPost]
         [ProducesResponseType(typeof(ClienteResponseDTO), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> CreateCliente([FromBody] ClienteCreateDTO dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var clienteExiste = await _context.Clientes.AnyAsync(c => c.TelefoneWhatsapp == dto.TelefoneWhatsapp);
-            if (clienteExiste)
+            var clienteExistente =
+                await _clienteRepository.GetByTelefoneAsync(dto.TelefoneWhatsapp);
+
+            if (clienteExistente != null)
                 return Conflict(new { Erro = "Este telefone já está cadastrado." });
 
             var novoCliente = new Cliente
@@ -76,16 +98,39 @@ namespace ChatbotBackend.Controllers
                 Nome = dto.Nome
             };
 
-            _context.Clientes.Add(novoCliente);
-            await _context.SaveChangesAsync();
+            await _clienteRepository.AddAsync(novoCliente);
+            await _clienteRepository.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetClientes), new { id = novoCliente.Id }, new ClienteResponseDTO
-            {
-                Id = novoCliente.Id,
-                TelefoneWhatsapp = novoCliente.TelefoneWhatsapp,
-                Nome = novoCliente.Nome,
-                DataCadastro = novoCliente.DataCadastro
-            });
+            return CreatedAtAction(nameof(GetClientes), new { id = novoCliente.Id },
+                new ClienteResponseDTO
+                {
+                    Id = novoCliente.Id,
+                    TelefoneWhatsapp = novoCliente.TelefoneWhatsapp,
+                    Nome = novoCliente.Nome,
+                    DataCadastro = novoCliente.DataCadastro
+                });
+        }
+
+        /// <summary>
+        /// Realiza a exclusão lógica de um cliente.
+        /// </summary>
+        [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> DeleteCliente(Guid id)
+        {
+            var cliente = await _clienteRepository.GetByIdAsync(id);
+
+            if (cliente == null)
+                return NotFound(new { Erro = "Cliente não encontrado." });
+
+            cliente.Excluido = true;
+
+            await _clienteRepository.SaveChangesAsync();
+
+            return NoContent();
         }
     }
 }

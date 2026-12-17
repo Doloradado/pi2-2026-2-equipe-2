@@ -17,6 +17,7 @@ namespace ChatbotBackend.Services
         public async Task<IEnumerable<Cliente>> ObterTodosAsync()
         {
             return await _context.Clientes
+                .Where(c => !c.Excluido)
                 .Include(c => c.Sessoes)
                 .AsNoTracking()
                 .ToListAsync();
@@ -25,6 +26,7 @@ namespace ChatbotBackend.Services
         public async Task<Cliente?> ObterPorIdAsync(Guid id)
         {
             return await _context.Clientes
+                .Where(c => !c.Excluido)
                 .Include(c => c.Sessoes)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == id);
@@ -34,29 +36,33 @@ namespace ChatbotBackend.Services
         {
             return await _context.Clientes
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.TelefoneWhatsapp == telefone);
+                .FirstOrDefaultAsync(c =>
+                    c.TelefoneWhatsapp == telefone && !c.Excluido);
         }
 
         public async Task<Cliente> CriarAsync(Cliente cliente)
         {
             try
             {
+                cliente.Excluido = false;
+
                 _context.Clientes.Add(cliente);
                 await _context.SaveChangesAsync();
+
                 return cliente;
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException pgEx)
             {
-                // Código 23505: Unique Violation (ex: telefone_whatsapp duplicado)
                 if (pgEx.SqlState == "23505")
                 {
-                    throw new InvalidOperationException("Já existe um cliente cadastrado com este telefone.");
+                    throw new InvalidOperationException(
+                        "Já existe um cliente ativo cadastrado com este telefone.");
                 }
 
-                // Código 23503: Foreign Key Violation (ex: ID relacional inexistente)
                 if (pgEx.SqlState == "23503")
                 {
-                    throw new InvalidOperationException("Referência a um registro inexistente (Chave Estrangeira inválida).");
+                    throw new InvalidOperationException(
+                        "Referência a um registro inexistente (Chave Estrangeira inválida).");
                 }
 
                 throw;

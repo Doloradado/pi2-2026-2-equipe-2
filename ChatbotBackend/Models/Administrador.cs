@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel.DataAnnotations;
 
 namespace ChatbotBackend.Models
@@ -16,7 +17,21 @@ namespace ChatbotBackend.Models
         public string Email { get; set; } = string.Empty;
 
         [Required]
-        public string SenhaHash { get; set; } = string.Empty; // Nunca armazenar texto puro!
+        public string SenhaHash { get; set; } = string.Empty;
+
+        [Required]
+        [MaxLength(20)]
+        public string TipoUsuario { get; set; } = "ADMIN";
+
+        [MaxLength(20)]
+        public string? Telefone { get; set; }
+
+        [MaxLength(255)]
+        public string? TokenRecuperacao { get; set; }
+
+        public DateTime? TokenExpiracao { get; set; }
+
+        public int TentativasRecuperacao { get; set; } = 0;
 
         public DateTime DataCriacao { get; set; } = DateTime.UtcNow;
     }

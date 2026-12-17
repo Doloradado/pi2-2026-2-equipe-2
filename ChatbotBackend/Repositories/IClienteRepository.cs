@@ -6,6 +6,7 @@ namespace ChatbotBackend.Repositories
     {
         Task<IEnumerable<Cliente>> GetAllAsync();
         Task<Cliente?> GetByIdAsync(Guid id);
+        Task<Cliente?> GetByTelefoneAsync(string telefone);
         Task AddAsync(Cliente cliente);
         Task SaveChangesAsync();
     }
