@@ -11,7 +11,6 @@ Este projeto consiste em uma Web API desenvolvida para gerenciar as interações
 * Infraestrutura: Docker e Docker Compose
 * Arquitetura: RESTful API
 
-
 ## Como rodar o projeto localmente
 
 A infraestrutura do projeto está 100% conteinerizada, o que significa que não precisa instalar o SDK do .NET ou o PostgreSQL na sua máquina local.
@@ -19,6 +18,48 @@ A infraestrutura do projeto está 100% conteinerizada, o que significa que não 
 **Pré-requisitos:**
 * [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado e rodando.
 * Git instalado.
+* [Ollama](https://ollama.com/download) instalado e rodando.
+
+**Configuração do Ollama:**
+
+O projeto utiliza o Ollama para executar localmente o modelo de inteligência artificial `gemma3:4b`, responsável pelo processamento das mensagens do chatbot.
+
+1. Instale o Ollama pelo site oficial:
+   https://ollama.com/download
+
+2. Após a instalação, abra o PowerShell e execute o comando abaixo para baixar o modelo utilizado pelo projeto:
+
+   ```bash
+   ollama pull gemma3:4b
+   ```
+
+3. Para verificar se o modelo foi instalado corretamente:
+
+   ```bash
+   ollama list
+   ```
+
+   O modelo `gemma3:4b` deverá aparecer na lista.
+
+4. Configure o Ollama para aceitar conexões dos containers Docker.
+
+   No Windows, crie uma variável de ambiente com os seguintes valores:
+
+   ```text
+   Nome: OLLAMA_HOST
+   Valor: 0.0.0.0:11434
+   ```
+
+   Para configurar:
+
+   * Pesquise por variáveis de ambiente no Windows.
+   * Acesse as variáveis de ambiente da sua conta.
+   * Crie uma nova variável chamada `OLLAMA_HOST`.
+   * Informe o valor `0.0.0.0:11434`.
+   * Salve as alterações.
+   * Feche o Ollama pela bandeja do sistema e abra novamente.
+
+   Essa configuração permite que o serviço ChatbotIA, executado dentro do Docker, consiga acessar o Ollama instalado no computador.
 
 **Passo a Passo:**
 
@@ -38,7 +79,7 @@ A infraestrutura do projeto está 100% conteinerizada, o que significa que não 
    ```bash
    Ctrl + C
 
-###  Camada de Banco de Dados e MER 
+### Camada de Banco de Dados e MER 
 
 A modelagem do banco de dados foi construída seguindo estritamente os requisitos funcionais do projeto (identificação por WhatsApp, sessões de atendimento e histórico de mensagens), utilizando o **Entity Framework Core** com migrações automáticas para o **PostgreSQL**.
 
@@ -58,7 +99,6 @@ Para comprovar que tudo está rodando perfeitamente, você pode inspecionar o ba
 
 2. **Via Logs da Aplicação no Terminal:**
    * Ao iniciar a API, os logs do Entity Framework exibirão a aplicação bem-sucedida das migrações (`Applying migration 'InitialCreate'`), confirmando que a conexão com o container PostgreSQL está ativa e respondendo.
-
 
 ---
 
@@ -125,7 +165,6 @@ Para visualizar a versão de produção localmente:
 ```bash
 npm run preview
 ```
-
 
 ## Protótipo
 
